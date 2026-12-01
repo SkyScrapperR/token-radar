@@ -14,8 +14,17 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
   - Kept: size (cap ∝ TVL^0.39), years listed and chain reach. Rejected: category effect and 7-day growth.
   - Typical miss by time: ×2.05, against ×3.67 for a flat cap/TVL multiple.
   - The P25–P75 and P10–P90 ranges come from the held-out misses; newer tokens landed inside them 57% and 74% of the time.
-- **Launch odds:** the peers' record of recording a token, fitted on years listed. Size, 7-day growth and chain count are kept because each lowers the 5-fold Brier score (0.203 against 0.250 for the base rate). Odds are halved when a sibling records a token or a parent is on record.
-- **Farm verdict:** modelled drop = implied value × drop share × ticket ÷ (TVL + ticket), minus gas by chain and, for idle deposits, a 4% T-bill. At $5,000 and a 5% share: 42 FARM, 116 MARGINAL, 40 SKIP. Each protocol gets a tagged, costed plan of 8 or 9 steps.
+  - 200 seeded bootstrap refits give each coefficient a standard error (size ±0.12) and each row a P10–P90 rank range.
+- **Launch odds:** the peers' record of recording a token, fitted on years listed. A term stays only if it lowers the Brier score both 5-fold and by time:
+  - kept: size and chain count (0.206 5-fold, 0.230 by time, against 0.250 for the base rate);
+  - 7-day growth helps 5-fold but not by time, so it is shown, not used;
+  - a sibling token or a parent on record is flagged, not priced;
+  - a calibration table compares the held-out odds with what the peers record.
+- **Farm verdict:** modelled drop = implied value × drop share × ticket ÷ (TVL + ticket), minus gas by chain and, for idle deposits, a 4% T-bill.
+  - At $5,000 and a 5% share: 51 FARM, 113 MARGINAL, 34 SKIP, each with its reason and the smallest ticket that pays.
+  - Plans are dated from the snapshot (weekly from 2026-11-16).
+  - The stop rule is the board's own 5th-percentile weekly TVL change (−15.5%).
+  - The plan wording lives in `lib/playbook.json`; every number comes from `dashboard/model.js`.
 
 Every figure is an estimate from one snapshot, not a price or a forecast that a token will launch.
 
@@ -32,6 +41,7 @@ Node 22.18 or later, no install. Open `out/dashboard/index.html`; it works with 
 | `main.ts` | Grader entrypoint: snapshot in, `board.json`, `data.js`, dashboard, screenshots and `dossier.json` out, after checking every gate rule |
 | `dashboard/model.js` | The fits, the odds and the farm planner, shared by `main.ts` and the page |
 | `dashboard/app.js`, `style.css`, `index.html` | The board, detail, token-on-record, set-aside and method views |
+| `lib/playbook.json` | The farm plans' wording per product kind and chain, passed to the page in `data.js` |
 | `vendor/makefun-board.ts` | make.fun's dossier library, unmodified |
 
 ---

@@ -129,7 +129,9 @@ if (!existsSync(inputFile)) fail(`no snapshot at ${inputFile}`);
 const out = flag('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
 const snapshot = readSnapshot(inputFile);
-const radar = Radar.buildRadar(snapshot);
+// The farm plans' wording lives in a data file the page receives through data.js; the model code is in dashboard/.
+const playbook = JSON.parse(readFileSync(join(here, 'lib', 'playbook.json'), 'utf8'));
+const radar = Radar.buildRadar(snapshot, playbook);
 const problems = gateProblems(radar.rows, snapshot);
 if (problems.length > 0) fail(`the board would be refused:\n  ${problems.slice(0, 10).join('\n  ')}`);
 
@@ -141,7 +143,8 @@ const board = {
   ledger: radar.ledger,
   fit: {
     value_terms: radar.value.tests.map((t: { term: string; loo: number; wf: number; kept: boolean }) => ({ term: t.term, loo_miss: +t.loo.toFixed(4), by_time_miss: +t.wf.toFixed(4), kept: t.kept })),
-    odds_terms: radar.odds.tests.map((t: { term: string; brier: number; kept: boolean }) => ({ term: t.term, brier: +t.brier.toFixed(4), kept: t.kept })),
+    odds_terms: radar.odds.tests.map((t: { term: string; brier: number; time: number; kept: boolean }) => ({ term: t.term, brier_5fold: +t.brier.toFixed(4), brier_by_time: +t.time.toFixed(4), kept: t.kept })),
+    value_bootstrap_se: radar.value.sd.map((x: number) => +x.toFixed(4)),
     odds_base_brier: +radar.odds.baseBrier.toFixed(4),
     range_coverage_by_time: { p25_p75: +radar.value.cover50.toFixed(4), p10_p90: +radar.value.cover80.toFixed(4) },
   },
@@ -151,7 +154,7 @@ const board = {
 writeFileSync(join(out, 'board.json'), `${JSON.stringify(board)}\n`);
 // The page rebuilds the board from the snapshot with dashboard/model.js and checks it against these ranks.
 const ranks = radar.rows.map((r: Row) => [r.slug, r.rank, r.implied_value_usd]);
-writeFileSync(join(out, 'data.js'), `window.RADAR_SNAPSHOT=${JSON.stringify(snapshot)};\nwindow.RADAR_BOARD=${JSON.stringify(ranks)};\n`);
+writeFileSync(join(out, 'data.js'), `window.RADAR_SNAPSHOT=${JSON.stringify(snapshot)};\nwindow.RADAR_PLAYBOOK=${JSON.stringify(playbook)};\nwindow.RADAR_BOARD=${JSON.stringify(ranks)};\n`);
 
 /** Copy a directory's regular files (no dot-files), refusing any network address in the page's source. */
 function copyDir(from: string, to: string): string[] {

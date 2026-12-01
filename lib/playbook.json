@@ -1,0 +1,34 @@
+{
+  "about": "Farm-plan wording for model.js farmPlan: {n} protocol, {own} its possessive, {c} chain, {D} ticket, {gas} gas buffer. Counts are transactions; weekMin is minutes a week.",
+  "kinds": {
+    "Risk Curators": "vault", "Onchain Capital Allocator": "vault", "Yield Aggregator": "vault", "Yield": "vault", "Liquidity Manager": "vault",
+    "Farm": "vault", "Leveraged Farming": "vault", "Options Vault": "vault", "Indexes": "vault", "Governance Incentives": "vault",
+    "Lending": "lend", "Uncollateralized Lending": "lend", "CDP Manager": "lend", "CDP": "cdp", "Anchor BTC": "cdp", "Decentralized BTC": "cdp",
+    "Basis Trading": "mint", "Stablecoin Wrapper": "mint", "Dual-Token Stablecoin": "mint", "CeDeFi": "mint", "RWA": "rwa", "Dexs": "dex",
+    "Derivatives": "perp", "Interest Rate Derivatives": "perp", "OTC Marketplace": "perp", "Prediction Market": "predict", "Chain": "chain",
+    "Staking Pool": "stake", "Restaking": "stake", "Collateral Markets": "stake", "Insurance": "cover", "Payments": "pay", "Crypto Card Issuer": "pay",
+    "Cross Chain Bridge": "bridge"
+  },
+  "plays": {
+    "vault": { "tx": 2, "weekTx": 1, "idle": false, "enter": "Deposit {D} of USDC into the largest USDC vault {n} curates on {c} (sort its vault list by deposits) and keep the shares in this wallet.", "weekly": "Once a week, claim or compound what the {n} vault shows and check its share price has not fallen.", "fee": "performance fees come out of yield" },
+    "lend": { "tx": 3, "weekTx": 1, "idle": false, "enter": "Supply {D} of USDC to {n} on {c}, then borrow a quarter of it in another stablecoin, keeping the health factor above 2.", "weekly": "Once a week, repay and re-borrow a slice of the {n} loan so both sides stay active; recheck the health factor.", "fee": "plus borrow interest on the quarter" },
+    "cdp": { "tx": 3, "weekTx": 1, "idle": true, "enter": "Open a {n} position on {c} with {D} of collateral it accepts and mint its stablecoin at no more than 40% of that value.", "weekly": "Once a week, check the {n} collateral ratio and top it up if it nears 200%.", "fee": "plus the stability fee on what you mint" },
+    "mint": { "tx": 3, "weekTx": 1, "idle": false, "enter": "Mint {D} of {own} yield-bearing dollar on {c} from USDC and stake it in {own} own vault if it has one.", "weekly": "Once a week, confirm the {n} dollar still redeems near $1 and restake what it paid.", "fee": "plus the mint and redeem fee" },
+    "rwa": { "tx": 2, "weekTx": 0, "idle": false, "enter": "Finish {own} investor onboarding (identity checks are usual for tokenised assets), then subscribe {D} into its main product on {c}.", "weekly": "Once a week, read the {n} product's net asset value and redemption window (no transaction).", "fee": "onboarding takes 1 to 3 days and some products set a higher minimum" },
+    "dex": { "tx": 3, "weekTx": 4, "idle": false, "enter": "Add {D} of liquidity to the deepest stable or major pair {n} lists on {c}, in a wide range if it is concentrated liquidity.", "weekly": "Each week, make 3 swaps of about $50 through {n} and collect the pool fees.", "fee": "plus about 0.3% on each swap" },
+    "perp": { "tx": 3, "weekTx": 4, "idle": true, "enter": "Deposit {D} of USDC as margin on {n} ({c}) and trade it at 2x leverage or less with limit (maker) orders.", "weekly": "Twice a week, open and close one maker-order position on {n} with a stop-loss.", "fee": "plus 0.02% to 0.06% of notional in fees" },
+    "predict": { "tx": 4, "weekTx": 3, "idle": true, "enter": "Deposit {D} of USDC to {n} on {c} and spread it over three liquid markets you can judge.", "weekly": "Each week, open 2 small positions on {n} and redeem settled ones.", "fee": "plus the spread on each position" },
+    "chain": { "tx": 2, "weekTx": 3, "idle": true, "enter": "Bridge {D} of USDC to {n} ({c} on DefiLlama) through its official bridge and keep a little of its gas token.", "weekly": "Each week, use 3 different apps on {n}: a swap, a lending deposit and a liquidity add.", "fee": "plus the bridge fee" },
+    "stake": { "tx": 2, "weekTx": 1, "idle": false, "enter": "Stake {D} of an asset {n} accepts on {c} with the operator that has the longest record and a low commission.", "weekly": "Once a week, claim rewards on {n} and check your operator was not slashed or paused.", "fee": "unbonding can take days" },
+    "cover": { "tx": 2, "weekTx": 1, "idle": false, "enter": "Deposit {D} of USDC into {own} cover pool on {c} after reading which events it pays claims on.", "weekly": "Once a week, check {own} open claims and collect premiums.", "fee": "pooled capital can pay claims" },
+    "pay": { "tx": 2, "weekTx": 0, "idle": true, "enter": "Load {D} into a wallet that pays through {n} on {c} and send one $5 test payment to yourself.", "weekly": "Each week, route 3 small payments through {n} (fees are cents).", "fee": "plus network fees per payment" },
+    "bridge": { "tx": 2, "weekTx": 1, "idle": true, "enter": "Bridge {D} of USDC through {n} from {c} to a second chain it supports, then back.", "weekly": "Once a week, move about $100 through {n} between two chains.", "fee": "plus the bridge fee" }
+  },
+  "fund": {
+    "eth": "Withdraw {D} of USDC to Ethereum from an exchange and keep about {gas} of ETH for gas; mainnet transactions cost dollars, so batch them.",
+    "evm": "Withdraw USDC straight to {c} if your exchange lists that network; otherwise bridge from Ethereum or Arbitrum with {c}'s official bridge. Keep about {gas} of gas token.",
+    "sol": "Withdraw USDC on Solana from an exchange and keep 0.05 SOL for fees.",
+    "btc": "Withdraw BTC to a self-custody wallet; each on-chain transaction costs about $2, so plan the moves.",
+    "alt": "Get {c}'s native token from an exchange that lists the network (or the bridge the protocol's docs name) and keep a little for fees."
+  }
+}
