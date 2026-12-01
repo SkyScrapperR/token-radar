@@ -43,9 +43,9 @@
   const chainLine = (r) => (r.chains.length > 1 ? `${r.chains[0]} +${r.chains.length - 1}` : r.chains[0] || 'no chain listed');
   const windowChip = (w) => `<span class="chip win-${w.toLowerCase()}">${w}</span>`;
   const flags = (r) =>
-    (r.on_watchlist ? '<span class="chip watch" title="On the house watchlist">Watchlist</span>' : '') +
-    (r.model.family_token ? `<span class="chip warn" title="${esc(r.model.family_token.name)} records ${esc(r.model.family_token.symbol)}">Sibling token</span>` : '') +
-    (r.model.parent_on_record ? '<span class="chip warn" title="Above the floor but off the watchlist: DefiLlama files it under a parent protocol">Parent on record</span>' : '');
+    (r.on_watchlist ? '<span class="chip watch">Watchlist</span>' : '') +
+    (r.model.family_token ? `<span class="chip warn">Sibling token ${esc(r.model.family_token.symbol)}</span>` : '') +
+    (r.model.parent_on_record ? '<span class="chip warn">Parent on record</span>' : '');
 
   // ---------------------------------------------------------------- shell: tabs, meta, theme, footer
 
@@ -71,7 +71,7 @@
   }
   let saved = null;
   try { saved = localStorage.getItem('radar-theme'); } catch (e) { /* no storage */ }
-  setTheme(saved === 'dark' ? 'dark' : 'light');
+  setTheme(saved === 'light' ? 'light' : 'dark');
   themeButton.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
   function tabs(active) {
@@ -128,7 +128,7 @@
     main.innerHTML = `
       <section class="hero">
         <div>
-          <h1>${rows.length} pre-token protocols, ranked by implied launch value</h1>
+          <h1>${rows.length} pre-token protocols ranked by implied value</h1>
           <p class="lede">Every protocol in the snapshot that records no token and is not a wrapped, staked, bridged or exchange product: the ${radar.counts.watchlist}-protocol watchlist plus ${below} more, down to $5M of TVL. Open a row for its value breakdown and a costed farm plan.</p>
         </div>
         <dl class="kpis">
@@ -226,6 +226,7 @@
       ['× Family', m.family_factor.toFixed(2), r.implied_value_usd, familyWhy],
     ];
     const peers = cat ? cat.peers.slice(0, 5) : [];
+    const sameCat = rows.filter((x) => x.category === r.category);
     const prev = rows[r.rank - 2], next = rows[r.rank];
     main.innerHTML = `
       <nav class="crumbs"><a href="#/">← Board</a><span>${prev ? `<a href="#/p/${encodeURIComponent(prev.slug)}">‹ #${prev.rank} ${esc(prev.name)}</a>` : ''}${next ? `<a href="#/p/${encodeURIComponent(next.slug)}">#${next.rank} ${esc(next.name)} ›</a>` : ''}</span></nav>
@@ -249,7 +250,7 @@
           <section class="card">
             <h2>Farm plan <small>${r.farm.steps.length} steps · ${esc(r.farm.chain)} first</small></h2>
             <dl class="totals">
-              <div><dt>Capital in play</dt><dd class="num">${exact(r.farm.capital_usd)}</dd><small>yours, returned on exit, at risk</small></div>
+              <div><dt>Capital in play</dt><dd class="num">${exact(r.farm.capital_usd)}</dd><small>returned on exit, at risk</small></div>
               <div><dt>Gas, whole plan</dt><dd class="num">≈ ${gas(r.farm.gas_usd)}</dd><small>estimate, by chain</small></div>
               <div><dt>Hands-on time</dt><dd class="num">${hours(r.farm.hands_on_minutes)}</dd><small>spread over the hold</small></div>
               <div><dt>Hold</dt><dd class="num">${r.farm.hold_days} days</dd><small>${r.launch_window.toLowerCase()} window</small></div>
@@ -264,7 +265,7 @@
               <div><dt>TVL</dt><dd class="num">${exact(r.tvl_usd)}</dd></div>
               <div><dt>7-day change</dt><dd class="num ${trend(r.change_7d)}">${pct(r.change_7d)}</dd></div>
               <div><dt>Listed on DefiLlama</dt><dd>${r.listed_at || 'no date recorded'}</dd></div>
-              <div><dt>Category</dt><dd>${esc(r.category || 'none')}</dd></div>
+              <div><dt>Category</dt><dd>${esc(r.category || 'none')}, #${sameCat.indexOf(r) + 1} of ${sameCat.length} here</dd></div>
               <div><dt>Token fields</dt><dd>gecko_id and symbol both null</dd></div>
               <div><dt>Watchlist</dt><dd>${r.on_watchlist ? 'Yes, on the house list' : `No${r.tvl_usd < radar.floor_usd ? `: under the $${radar.floor_usd / 1e6}M floor` : ''}`}</dd></div>
             </dl>
@@ -308,11 +309,11 @@
   function method() {
     tabs('method');
     const md = radar.model;
-    const cats = Object.entries(radar.multiples.categories).sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1));
     const onBoard = new Map(CATEGORIES);
+    const cats = Object.entries(radar.multiples.categories).sort((a, b) => (onBoard.get(b[0]) || 0) - (onBoard.get(a[0]) || 0) || b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1));
     main.innerHTML = `
       <section class="hero slim"><div><h1>Method: implied value from the snapshot alone</h1>
-      <p class="lede">The question is what a token would be worth if the protocol's record stayed as it is. Nothing here predicts whether or when a token launches, and no protocol is named in the code: one function scores every row.</p></div></section>
+      <p class="lede">The question is what a token would be worth if the protocol's record stayed as it is. Nothing here predicts whether or when a token launches, and no protocol is scored by name: one function scores every row.</p></div></section>
       <div class="d-grid even">
         <section class="card prose">
           <h2>The four factors</h2>
@@ -322,6 +323,8 @@
           <p><b>Family.</b> ×${md.family_factor} when another protocol with the same first name word records a token (a launch may come as that token), or when a protocol is above the $${radar.floor_usd / 1e6}M floor, clear of every visible rule and still off the watchlist: the only rule left is DefiLlama's parent protocol.</p>
           <h2>What it leaves out</h2>
           <p>No revenue, fees, users or team data are in the snapshot, so none are used. Gas is estimated per transaction: $3 on Ethereum, $2 on Bitcoin, $1 on Tron and $0.05 elsewhere; capital is sized so a plan's gas stays near 2% of it, never under $250. Launch windows come from days listed: Fresh under 180, Maturing under 545, Overdue beyond.</p>
+          <h2>Check it yourself</h2>
+          <p>main.ts and this page call the same <b>buildRadar</b> in model.js on the same sealed snapshot; the header compares every rank and implied value with board.json (${matching}/${rows.length} match). Scoring is one function, <b>impliedValue</b>; the only names in model.js are the house rule's eight exchange prefixes.</p>
         </section>
         <section class="card">
           <h2>Every category multiple</h2>

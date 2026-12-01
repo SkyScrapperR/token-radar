@@ -1,7 +1,8 @@
 // Token Launch Radar: the value model and the farm planner, in one plain script.
 // main.ts requires this file to write board.json, and index.html loads it to rebuild every row in the
 // browser from the same sealed snapshot, so the board, the detail view and board.json cannot disagree.
-// No protocol is named anywhere below: every number comes from the snapshot's own fields.
+// No protocol is scored by name (the only names below are the house rule's exchange prefixes):
+// every number comes from the snapshot's own fields.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -19,7 +20,7 @@
     growth_weight: 0.75, // ... at three-quarter weight: a momentum factor of x0.85..x1.15
     track_floor: 0.7, // TVL held with no token: x0.70 on day 0, rising to x1.00 ...
     track_full_days: 730, // ... after two years on record
-    family_factor: 0.5, // half credit when a same-brand protocol already records a token
+    family_factor: 0.5, // half credit when a same-brand protocol records a token, or a parent is on record
   };
 
   // The house's watchlist rule for wrapped, staked and bridged products, applied here at every TVL.
@@ -47,7 +48,7 @@
   }
 
   const recordsToken = (p) => p.gecko_id !== null || p.symbol !== null;
-  /** A name's first word: "Solv Strategies" and "Solv RWA" share the brand "solv". */
+  /** A name's first word: "Acme Lend" and "Acme Vaults" share the brand "acme". */
   const brandOf = (name) => name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/)[0];
 
   /** Why a pre-token record is a product of something that already trades, or null. */
@@ -123,6 +124,7 @@
   const HOLD_DAYS = { Fresh: 90, Maturing: 60, Overdue: 45, Undated: 60 };
 
   const usd = (x) => `$${Math.round(x).toLocaleString('en-US')}`;
+  const own = (n) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
   const gasText = (x) => (x < 1 ? `$${x.toFixed(2)}` : usd(x));
 
   /** What a category's farmer does, per kind of product. C is the capital in dollars. */
@@ -157,17 +159,17 @@
       asset: 'collateral', coreTx: 3, weeklyTx: 1, weeklyMin: 10,
       core: (n, c, C) => `Open a ${n} vault on ${c} with ${usd(C)} of collateral it accepts and mint its stablecoin at no more than 40% of the collateral value (a collateral ratio of 250% or higher).`,
       fee: 'plus the stability fee on what you mint',
-      weekly: (n) => `Once a week, check the ${n} collateral ratio, add collateral if it nears 200%, and put the minted stablecoin into ${n}'s own savings or pool option if it has one.`,
+      weekly: (n) => `Once a week, check the ${n} collateral ratio, add collateral if it nears 200%, and put the minted stablecoin into ${own(n)} own savings or pool option if it has one.`,
     },
     mint: {
       asset: 'USDC', coreTx: 3, weeklyTx: 1, weeklyMin: 10,
-      core: (n, c, C) => `Mint ${usd(C)} of ${n}'s yield-bearing dollar token on ${c} from USDC, then stake it in ${n}'s own staking or savings contract if one is offered.`,
+      core: (n, c, C) => `Mint ${usd(C)} of ${own(n)} yield-bearing dollar token on ${c} from USDC, then stake it in ${own(n)} own staking or savings contract if one is offered.`,
       fee: 'plus the mint and redeem fee shown in the app',
       weekly: (n) => `Once a week, confirm the ${n} token still redeems or trades near $1, and claim or restake any rewards the app shows.`,
     },
     rwa: {
       asset: 'USDC', coreTx: 2, weeklyTx: 0, weeklyMin: 5, coreTime: '1 to 3 days for onboarding, then 15 minutes',
-      core: (n, c, C) => `Complete ${n}'s investor onboarding (identity checks are common for tokenised real-world assets), then subscribe ${usd(C)} of USDC into its main product on ${c}.`,
+      core: (n, c, C) => `Complete ${own(n)} investor onboarding (identity checks are common for tokenised real-world assets), then subscribe ${usd(C)} of USDC into its main product on ${c}.`,
       fee: 'onboarding is usually free, but some products set a higher minimum',
       weekly: (n) => `Once a week, check the ${n} product's latest net asset value and redemption window, and note any distribution paid to the wallet.`,
     },
@@ -190,8 +192,8 @@
       weekly: (n) => `Each week, open 2 new $25 positions on ${n} and redeem any markets that have settled.`,
     },
     chain: {
-      asset: 'USDC and gas token', coreTx: 2, weeklyTx: 3, weeklyMin: 15,
-      core: (n, c, C) => `Bridge ${usd(C)} of USDC plus a little gas token to ${n} through its official bridge and keep the funds on ${c}.`,
+      asset: 'USDC', coreTx: 2, weeklyTx: 3, weeklyMin: 15,
+      core: (n, c, C) => `Bridge ${usd(C)} of USDC to ${n} (${c} on DefiLlama) through its official bridge, keeping a little of its gas token for fees.`,
       fee: 'plus the bridge fee shown before you confirm',
       weekly: (n) => `Each week, make 3 transactions on 3 different apps on ${n}: a swap, a lending deposit and a liquidity add.`,
     },
@@ -203,12 +205,13 @@
     },
     cover: {
       asset: 'USDC', coreTx: 2, weeklyTx: 1, weeklyMin: 10,
-      core: (n, c, C) => `Deposit ${usd(C)} of USDC into ${n}'s underwriting or cover pool on ${c}, after reading which events it pays claims on.`,
+      core: (n, c, C) => `Deposit ${usd(C)} of USDC into ${own(n)} underwriting or cover pool on ${c}, after reading which events it pays claims on.`,
       fee: 'pooled capital can pay out claims, so check the lock-up period',
-      weekly: (n) => `Once a week, check ${n}'s open claims and your share of premiums, and claim premiums when offered.`,
+      weekly: (n) => `Once a week, check ${own(n)} open claims and your share of premiums, and claim premiums when offered.`,
     },
     pay: {
-      asset: 'USDC or BTC', coreTx: 2, weeklyTx: 3, weeklyMin: 10,
+      // Payments settle off-chain or in batches: weekly payments cost cents, not a chain transaction each.
+      asset: 'BTC or USDC', coreTx: 2, weeklyTx: 0, weeklyMin: 10, weeklyCost: 'network fees, usually cents per payment',
       core: (n, c, C) => `Load ${usd(C)} into a wallet that pays through ${n} on ${c} and send one $5 test payment to yourself.`,
       fee: 'plus network fees on each payment',
       weekly: (n) => `Each week, make 3 payments of about $10 through ${n}, to yourself or for real purchases.`,
@@ -255,7 +258,7 @@
       });
     } else if (v.parent) {
       steps.push({
-        do: `Before you deposit, open ${n}'s DefiLlama page and note its parent protocol: DefiLlama files ${n} under one, so a token may come from the parent rather than from ${n} itself.`,
+        do: `Before you deposit, open ${own(n)} DefiLlama page and note its parent protocol: DefiLlama files ${n} under one, so a token may come from the parent rather than from ${n} itself.`,
         cost: 'no cost',
         time: '10 minutes',
       });
@@ -274,16 +277,16 @@
     }
     steps.push({
       do: play.weekly(n, capital),
-      cost: play.weeklyTx ? `about ${gasText(play.weeklyTx * gas)} of gas a week, ${gasText(weeks * play.weeklyTx * gas)} over ${weeks} weeks` : 'no gas: a read-only check',
+      cost: play.weeklyTx ? `about ${gasText(play.weeklyTx * gas)} of gas a week, ${gasText(weeks * play.weeklyTx * gas)} over ${weeks} weeks` : play.weeklyCost ?? 'no gas: a read-only check',
       time: `${play.weeklyMin} minutes a week for ${weeks} weeks`,
     });
     steps.push({
-      do: `Every 14 days, check ${n}'s app for a points or rewards balance and log it with the date and your transaction hashes, so you can show eligibility if a claim opens.`,
+      do: `Every 14 days, check ${own(n)} app for a points or rewards balance and log it with the date and your transaction hashes, so you can show eligibility if a claim opens.`,
       cost: 'no cost',
       time: `5 minutes every 2 weeks (${Math.ceil(hold / 14)} checks)`,
     });
     steps.push({
-      do: `Hold for at least ${hold} days (${window.toLowerCase()} window). Exit early if ${n}'s 7-day TVL change falls below -20% or it announces a points end date, then withdraw and revoke the token approvals you gave it.`,
+      do: `Hold for at least ${hold} days (${window === 'Undated' ? 'no listing date on record' : `${window.toLowerCase()} window`}). Exit early if ${own(n)} 7-day TVL change falls below -20% or it announces a points end date, then withdraw and revoke the token approvals you gave it.`,
       cost: `about ${gasText(2 * gas)} of gas (2 transactions)`,
       time: `${hold} days held, 15 minutes to exit`,
     });
