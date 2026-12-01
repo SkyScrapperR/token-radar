@@ -93,11 +93,11 @@
       <p class="lede"><b>Implied value = value if it launches × launch odds.</b> ${copy('board', { comps: L.comps, odds: odd.cols.reduce((s, t) => `${s}, ${tn(t)}`, 'years listed') })}</p></section>
       ${strip()}
       <dl class="kpis">
-        <div><dt>Ranked, no token yet</dt><dd>${rows.length}</dd><small>${onList} watchlist · ${rows.filter((r) => tierOf(r) === 'early').length} early · ${rows.filter((r) => tierOf(r) === 'off').length} off-list</small></div>
-        <div><dt>Does the price hold on newer tokens?</dt><dd>${times(last.wfMiss)}</dd><small>vs ${times(flat.wf)} for a flat cap/TVL multiple</small></div>
-        <div><dt>Is the printed range honest?</dt><dd>${share(val.cover50)} · ${share(val.cover80)}</dd><small>newer tokens inside P25–P75 · P10–P90</small></div>
-        <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}</dd><small>Brier 5-fold · by time, vs ${odd.baseBrier.toFixed(3)} base rate</small></div>
-        <div><dt>Worth farming at ${tl(S.ticket)}?</dt><dd id="kfarm">${counts()[0]}</dd><small id="kmix">${counts()[1]} marginal · ${counts()[2]} skip</small></div>
+        <div><dt>Ranked, no token yet</dt><dd>${rows.length}<small>${onList} watchlist · ${rows.filter((r) => tierOf(r) === 'early').length} early · ${rows.filter((r) => tierOf(r) === 'off').length} off-list</small></dd></div>
+        <div><dt>Does the price hold on newer tokens?</dt><dd>${times(last.wfMiss)}<small>vs ${times(flat.wf)} for a flat cap/TVL multiple</small></dd></div>
+        <div><dt>Is the printed range honest?</dt><dd>${share(val.cover50)} · ${share(val.cover80)}<small>newer tokens inside P25–P75 · P10–P90</small></dd></div>
+        <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}<small>Brier 5-fold · by time, vs ${odd.baseBrier.toFixed(3)} base rate</small></dd></div>
+        <div><dt>Worth farming at ${tl(S.ticket)}?</dt><dd><span id="kfarm">${counts()[0]}</span><small id="kmix">${counts()[1]} marginal · ${counts()[2]} skip</small></dd></div>
       </dl>
       <div class="ledger">${parts.map(([, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
       <p class="legend">${parts.map(([n, k, c]) => `<span><i class="${c}"></i>${n} ${k}</span>`).join('')}<a href="#/method">How it is fitted →</a></p>
@@ -263,7 +263,7 @@
       <div class="grid2"><div>
         <section class="card"><h2>Value if it launches</h2>
           ${cn('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}
-          ${table('mini', [`Toggled on the kept set, ${times(val.held.looMiss)} · ${times(val.held.wfMiss)}`, 'Leave-one-out', 'By time', ''], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : kc(t)]))}
+          ${table('mini', [`Toggled on the kept set, ${times(val.held.looMiss)} · ${times(val.held.wfMiss)}`, 'Leave-one-out', 'By time', 'Kept'], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : kc(t)]))}
           <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${tn(c)} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${tn(c)} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. ${copy('ranges', { c50: share(val.cover50), c80: share(val.cover80), nest: times(val.nested) })}</p>
           ${scatter()}</section>
         <section class="card"><h2>Farm economics</h2>
@@ -271,7 +271,7 @@
           ${cn('farm', { shares: md.shares.map((s) => `${s * 100}%`).join(', '), tbill: md.tbill * 100, hour: money(md.farm_per_hour) })}</section></div>
         <section class="card"><h2>Launch odds</h2>
           ${cn('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}
-          ${table('mini', [`Toggled on the kept set, ${odd.brier.toFixed(4)} · ${odd.time.toFixed(4)}`, '5-fold Brier', 'By time', ''], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [t.term === 'age' ? 'years listed alone' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, t.brier.toFixed(4), t.time.toFixed(4), kc(t)])])}
+          ${table('mini', [`Toggled on the kept set, ${odd.brier.toFixed(4)} · ${odd.time.toFixed(4)}`, '5-fold Brier', 'By time', 'Kept'], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [t.term === 'age' ? 'years listed alone' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, t.brier.toFixed(4), t.time.toFixed(4), kc(t)])])}
           ${cn('oddsw', { boot: md.boot, w: ['age', ...odd.cols].map((t, i) => `${tn(t)} ${odd.w[i + 1].toFixed(2)} ±${odd.sd[i + 1].toFixed(2)}`).join(', ') })}
           ${table('mini', ['Held-out odds, by fifth', 'Said', 'Recorded'], odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
           ${table('mini', ['Years listed', 'Protocols', 'Record a token'], odd.bins.map((b) => [b.hi > 50 ? `${b.lo}+` : `${b.lo}–${b.hi}`, b.n, share(b.share)]))}</section>
