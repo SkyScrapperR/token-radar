@@ -1,10 +1,9 @@
-// Token Launch Radar, the page. It refits the whole radar from the sealed snapshot in data.js with
-// model.js (the function main.ts ran to write board.json), checks every rank and implied value against
-// board.json, and renders the board, a detail view per protocol, the token and set-aside lists and the method.
+// Token Launch Radar, the page: refits the radar from data.js with model.js, checks every row against board.json,
+// and renders the board, a detail view per protocol, the token and set-aside lists and the method.
 (function () {
   'use strict';
   const M = window.RadarModel, snap = window.RADAR_SNAPSHOT, main = document.getElementById('main');
-  if (!M || !snap || !window.RADAR_PLAYBOOK) { main.textContent = 'No data: run node main.ts, which writes data.js beside this folder.'; return; }
+  if (!M || !snap || !window.RADAR_PLAYBOOK) { main.textContent = 'No data: run node main.ts first.'; return; }
   const R = M.buildRadar(snap, window.RADAR_PLAYBOOK), rows = R.rows, md = R.model, val = R.value, odd = R.odds;
   const bySlug = new Map(rows.map((r) => [r.slug, r]));
   const written = window.RADAR_BOARD || [];
@@ -174,6 +173,7 @@
 
   // detail
   const TERM = window.RADAR_PLAYBOOK.terms, HOW = window.RADAR_PLAYBOOK.how;
+  const kc = (t) => (t.kept ? chip('kept', 'farm') : t.ok ? chip('not kept', 'skip') : chip('noise beats it', 'warn'));
   // A farm book from the rows on screen: FARM by net per dollar, each at its own ticket, until the budget is spent.
   function book(B, from) {
     let left = B;
@@ -188,13 +188,13 @@
     let run = r.tvl_usd;
     const fall = [['TVL', '', money(run), `DefiLlama, ${R.as_of}`]];
     for (const [t, x] of m.parts) { run *= Math.exp(x); fall.push([`× ${TERM[t]}`, times(Math.exp(x)), money(run), t === 'base' ? `fitted intercept over ${L.comps} traded tokens` : t === 'size' ? `TVL ${money(r.tvl_usd)} against $100M` : t === 'age' ? `${span(r.age_days)} listed${r.age_days === null ? ' (median assumed)' : ''}` : t === 'chains' ? `${r.chains.length} chain${r.chains.length > 1 ? 's' : ''}` : '']); }
-    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)}; failed held-out tests, sizes the farm pool`]);
+    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)}; moves the odds and pool, not the value`]);
     fall.push(['= Value if it launches', '', `<b>${money(r.value_if_launch_usd)}</b>`, 'what the fit says a token would trade at']);
     fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
     const x = Math.log(r.tvl_usd);
     const near = [...R.comps].sort((a, c) => (c.p.category === r.category) - (a.p.category === r.category) || Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 5);
-    // What moves it: the same fit and odds re-run on an edited record, then the same farm budget.
+    // What moves it: the same fit, odds and farm budget re-run on an edited record.
     const shift = (d) => d && new Date(Date.parse(`${d}T00:00:00Z`) - 182 * 864e5).toISOString().slice(0, 10);
     const what = [['As it is', {}], ['TVL −30%', { tvl_usd: r.tvl_usd * 0.7 }], ['7-day growth +20 pts', { change_7d: (r.change_7d ?? 0) + 20 }], ['Six more months, no token', { listed_at: shift(r.listed_at) }], ['One more chain', { chains: [...r.chains, '+'] }]].map(([t, d]) => {
       const q = { ...r, ...d }, v = R.priceOf(q), age = r.age_days === null ? null : r.age_days + (d.listed_at ? 182 : 0);
@@ -255,12 +255,12 @@
   function method() {
     tabs('method');
     const w = val.fit.w, slope = 1 + (val.fit.cols.includes('size') ? w[1 + val.fit.cols.indexOf('size')] : 0);
-    main.innerHTML = `<section class="head"><h1>Method: fitted on the snapshot, tested before it is believed</h1>
+    main.innerHTML = `<section class="head"><h1>${copy('mhead', {})}</h1>
       <p class="lede">${copy('method', {})}</p></section>
       <div class="grid2"><div>
         <section class="card"><h2>Value if it launches</h2>
           <p class="note">${copy('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}</p>
-          ${table('mini', ['Term, added in order', 'Leave-one-out', 'By time', ''], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `+ ${TERM[t.term].toLowerCase()}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')]))}
+          ${table('mini', [`Toggled on the kept set, ${times(val.held.looMiss)} · ${times(val.held.wfMiss)}`, 'Leave-one-out', 'By time', ''], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `${t.kept ? '−' : '+'} ${TERM[t.term].toLowerCase()}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : kc(t)]))}
           <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${TERM[c].toLowerCase()} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${TERM[c].toLowerCase()} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. ${copy('ranges', { c50: share(val.cover50), c80: share(val.cover80) })}</p>
           ${scatter()}</section>
         <section class="card"><h2>Farm economics</h2>
@@ -268,7 +268,7 @@
           <p class="note">${copy('farm', { shares: md.shares.map((s) => `${s * 100}%`).join(', '), tbill: md.tbill * 100, hour: money(md.farm_per_hour) })}</p></section></div>
         <section class="card"><h2>Launch odds</h2>
           <p class="note">${copy('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}</p>
-          ${table('mini', ['Term, added in order', '5-fold Brier', 'By time', ''], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [`+ ${TERM[t.term].toLowerCase()}`, t.brier.toFixed(4), t.time.toFixed(4), t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')])])}
+          ${table('mini', [`Toggled on the kept set, ${odd.brier.toFixed(4)} · ${odd.time.toFixed(4)}`, '5-fold Brier', 'By time', ''], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [t.term === 'age' ? 'years listed alone' : `${t.kept ? '−' : '+'} ${TERM[t.term].toLowerCase()}`, t.brier.toFixed(4), t.time.toFixed(4), kc(t)])])}
           <p class="note">Kept log-odds weights, bootstrap s.e. over ${md.boot} refits: ${['age', ...odd.cols].map((t, i) => `${TERM[t].toLowerCase()} ${odd.w[i + 1].toFixed(2)} ±${odd.sd[i + 1].toFixed(2)}`).join(', ')}.</p>
           ${table('mini', ['Held-out odds, by fifth', 'Said', 'Recorded'], odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
           ${table('mini', ['Years listed', 'Protocols', 'Record a token'], odd.bins.map((b) => [b.hi > 50 ? `${b.lo}+` : `${b.lo}–${b.hi}`, b.n, share(b.share)]))}</section>

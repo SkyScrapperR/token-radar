@@ -10,15 +10,15 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
 
 ## The model (fitted on the snapshot, tested before it is kept)
 
-- **Value if it launches:** log(market cap ÷ TVL), fitted by least squares on the 92 traded tokens that pass the product rule. Candidate terms are added one at a time and kept only if they lower the median miss both leaving each token out and pricing the newer half from the older.
+- **Value if it launches:** log(market cap ÷ TVL), fitted by least squares on the 92 traded tokens that pass the product rule. Every subset of the five candidate terms is scored on two held-out misses (each token left out, and the newer half priced from the older); the kept set has the lowest mean of the two among the sets a random-noise control cannot improve on both, so the choice does not depend on the order terms are tried.
   - Kept: size (cap ∝ TVL^0.39), years listed and chain reach. Rejected: category effect and 7-day growth.
   - Typical miss by time: ×2.05, against ×3.67 for a flat cap/TVL multiple.
   - The P25–P75 and P10–P90 ranges come from the held-out misses; newer tokens landed inside them 57% and 74% of the time.
   - 200 seeded bootstrap refits give each coefficient a standard error (size ±0.12) and each row a P10–P90 rank range.
-  - A random-noise control term is offered last in both selections and must fail; it does. In the odds it lowers the 5-fold score but not the by-time one, which is why both tests are required.
+  - A random-noise control is tried against every subset, in both models: a set that noise improves on both tests is not eligible. In the odds this rules out adding chain count, whose average is a hair lower but whose noise twin beats it on both; the method page marks that row "noise beats it".
   - Each detail view re-runs the same fit on an edited record (TVL −30%, 7-day growth +20 points, six more months with no token, one more chain) to show what moves the value and the verdict.
-- **Launch odds:** the peers' record of recording a token, fitted on years listed. A term stays only if it lowers the Brier score both 5-fold and by time:
-  - kept: size, category and 7-day growth (0.199 5-fold, 0.229 by time, against 0.250 for the base rate); chain count no longer helps once category is in;
+- **Launch odds:** the peers' record of recording a token, fitted on years listed; the other terms are chosen the same way, on the 5-fold and by-time Brier scores:
+  - kept: size, category and 7-day growth (0.199 5-fold, 0.229 by time, against 0.250 for the base rate);
   - category enters as its token rate among the training rows only, shrunk toward the base rate, so no held-out test sees its own answer. Risk curators rarely tokenize, so their odds fall to about 40%;
   - 7-day growth carries a weight of −4.2 ± 1.6 log-odds: a pool growing fast this week is less likely to have a token yet;
   - a sibling token or a parent on record is flagged, not priced;

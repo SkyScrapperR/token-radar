@@ -1,7 +1,5 @@
-// Token Launch Radar: the value model, the launch odds and the farm economics, in one plain script.
-// main.ts requires it to write board.json; index.html loads it and refits everything in the browser from
-// the same sealed snapshot, so the page, the detail view and board.json are one computation.
-// No protocol is scored by name: every coefficient is fitted on the snapshot's own traded tokens.
+// Token Launch Radar: value model, launch odds and farm economics. main.ts writes board.json with it and the page
+// refits it in the browser: one computation. No protocol is scored by name; every coefficient is fitted on the snapshot.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -11,20 +9,20 @@
 
   /** Stated assumptions (not fitted): the page prints every one. */
   const MODEL = {
-    version: 'fitted-v5',
-    ratio_clamp: [0.002, 50], // a comp's cap / TVL is clamped here before it is fitted
-    cat_shrink: 8, // a category effect is shrunk as if 8 more comps sat at zero
+    version: 'fitted-v6',
+    ratio_clamp: [0.002, 50], // a comp's cap / TVL is clamped here
+    cat_shrink: 8, // category effects shrink as if 8 more rows sat at the base
     growth_cap: 30, // 7-day change counted within +-30%
     odds_floor: 0.05, odds_cap: 0.95,
     boot: 200, seed: 20261114, // bootstrap refits and their fixed seed
-    stop_q: 0.05, // the stop rule: a week worse than 95% of this board's weekly TVL changes
+    stop_q: 0.05, // stop rule: a week worse than 95% of the board's weeks
     ticket: 'pool', tickets: [1000, 5000, 25000], // 'pool': 0.02% of TVL, kept within $5,000-$50,000
     pool_share: 0.0002,
     share: 0.05, shares: [0.025, 0.05, 0.1], // part of the implied value assumed to go to depositors
-    tbill: 0.04, // what the ticket would earn risk-free instead
-    farm_per_hour: 25, // FARM needs a positive net and at least this much an hour
+    tbill: 0.04, // the ticket's risk-free yield
+    farm_per_hour: 25, // FARM's floor per hands-on hour
   };
-  // 'noise' is a control: a random number per protocol that the tests must reject, or the tests mean nothing.
+  // 'noise' is a control: a random number per protocol that the selection must reject.
   const TERMS = ['size', 'category', 'growth', 'age', 'chains', 'noise'];
 
   // The house's watchlist product rule, applied at every TVL.
@@ -74,7 +72,7 @@
     return M.map((row, i) => row[n] / row[i]);
   }
 
-  /** One protocol's fitted inputs: log TVL against $100M, capped 7-day growth, log years listed, log chain count. */
+  /** A protocol's inputs: log TVL vs $100M, capped 7-day growth, log years listed, log chain count. */
   function features(p, ctx) {
     const age = ageDays(ctx.asOf, p.listed_at);
     return {
@@ -114,7 +112,7 @@
     return { w, cols, effect, numeric, price };
   }
 
-  /** Held-out misses of a spec: leave-one-out over every comp, and by time (the older half prices the newer). */
+  /** Held-out misses of a spec: leave-one-out, and by time (the older half prices the newer). */
   function heldOut(comps, dated, spec) {
     const loo = comps.map((c, i) => c.z - fitValue(comps.filter((_, j) => j !== i), spec).price(c.f, c.p.category));
     const half = dated.length >> 1, older = fitValue(dated.slice(0, half), spec);
@@ -123,16 +121,26 @@
     return { loo, wf, looMiss: miss(loo), wfMiss: miss(wf) };
   }
 
-  /** Forward selection: start from a flat multiple; keep a term only when it lowers both held-out misses. */
-  function selectValueModel(comps, dated) {
-    let spec = {}, best = heldOut(comps, dated, spec);
-    const tests = [{ term: 'flat', loo: best.looMiss, wf: best.wfMiss, kept: true }];
-    for (const term of TERMS) {
-      const trial = { ...spec, [term]: true }, h = heldOut(comps, dated, trial);
-      const kept = h.looMiss < best.looMiss && h.wfMiss < best.wfMiss;
-      tests.push({ term, loo: h.looMiss, wf: h.wfMiss, kept });
-      if (kept) { spec = trial; best = h; }
+  /**
+   * Order-free term choice: score every subset of `terms`; keep the one with the lowest mean of its two held-out
+   * errors among those its random-noise twin does not beat on both. Each term's row toggles it on that set.
+   */
+  function bestSubset(terms, score, errs) {
+    const memo = new Map(), at = (c) => { const k = c.join(); if (!memo.has(k)) memo.set(k, score(c)); return memo.get(k); };
+    const ok = (c) => { const [a, b] = errs(at(c)), [na, nb] = errs(at([...c, 'noise'])); return na >= a || nb >= b; };
+    let best = null;
+    for (let m = 0; m < 1 << terms.length; m++) {
+      const c = terms.filter((_, i) => (m >> i) & 1), [a, b] = errs(at(c));
+      if (ok(c) && (!best || a + b < best.e)) best = { c, e: a + b };
     }
+    const flip = (t) => terms.filter((x) => (x === t) !== best.c.includes(x));
+    return { cols: best.c, s: at(best.c), base: at([]), rows: [...terms.map((t) => ({ term: t, kept: best.c.includes(t), ok: ok(flip(t)), s: at(flip(t)) })), { term: 'noise', kept: false, ok: true, s: at([...best.c, 'noise']) }] };
+  }
+
+  function selectValueModel(comps, dated) {
+    const pick = bestSubset(TERMS.filter((t) => t !== 'noise'), (c) => heldOut(comps, dated, Object.fromEntries(c.map((t) => [t, true]))), (h) => [h.looMiss, h.wfMiss]);
+    const spec = Object.fromEntries(pick.cols.map((t) => [t, true])), best = pick.s;
+    const tests = [{ term: 'flat', loo: pick.base.looMiss, wf: pick.base.wfMiss, kept: true }, ...pick.rows.map((r) => ({ term: r.term, loo: r.s.looMiss, wf: r.s.wfMiss, kept: r.kept, ok: r.ok }))];
     const q = [0.1, 0.25, 0.75, 0.9].map((x) => quantile(best.loo, x));
     const inside = (lo, hi) => best.wf.filter((r) => r >= lo && r <= hi).length / best.wf.length;
     return { spec, tests, fit: fitValue(comps, spec), q, flat: tests[0], held: best, cover50: inside(q[1], q[2]), cover80: inside(q[0], q[3]) };
@@ -159,11 +167,11 @@
   }
 
   /**
-   * Launch odds: "records a token" on years listed; a term stays only if it lowers the Brier score 5-fold and by time.
+   * Launch odds: "records a token" on years listed plus the terms bestSubset keeps (Brier, 5-fold and by time).
    * As a launch curve F, a tokenless protocol's odds are (F(late) - F(now)) / (1 - F(now)), late = the P95 age.
    */
   function oddsModel(pop) {
-    // Category enters as its shrunk token rate (logit), counted on the training rows only: no test sees its own answer.
+    // Category enters as its shrunk token rate (logit), from the training rows only.
     let rate = null;
     const fitRate = (rows) => {
       const base = rows.reduce((s, r) => s + r.y, 0) / rows.length, m = new Map();
@@ -186,13 +194,8 @@
     };
     const base = pop.reduce((s, r) => s + r.y, 0) / pop.length;
     const baseBrier = pop.reduce((s, r) => s + (r.y - base) ** 2, 0) / pop.length;
-    let cols = [], best = score(cols);
-    const tests = [{ term: 'age', brier: best.brier, time: best.time, kept: true }];
-    for (const term of ['size', 'category', 'growth', 'chains', 'noise']) {
-      const s = score([...cols, term]), kept = s.brier < best.brier && s.time < best.time;
-      tests.push({ term, brier: s.brier, time: s.time, kept });
-      if (kept) { cols = [...cols, term]; best = s; }
-    }
+    const pick = bestSubset(['size', 'category', 'growth', 'chains'], score, (s) => [s.brier, s.time]), cols = pick.cols, best = pick.s;
+    const tests = [{ term: 'age', brier: pick.base.brier, time: pick.base.time, kept: true }, ...pick.rows.map((r) => ({ term: r.term, brier: r.s.brier, time: r.s.time, kept: r.kept, ok: r.ok }))];
     // Calibration: the held-out predictions in five equal bins against what the peers actually record.
     const byP = pop.map((r, i) => [best.cv[i], r.y]).sort((a, b) => a[0] - b[0]);
     const calib = [0, 1, 2, 3, 4].map((k) => {
@@ -226,7 +229,7 @@
     };
   }
 
-  /** Refit the kept value terms on resampled comps: each coefficient's spread and each row's P10-P90 rank. */
+  /** Refit the kept value terms on resampled comps: coefficient spread and each row's P10-P90 rank. */
   function bootstrap(comps, spec, scored) {
     const next = rng(MODEL.seed), ws = [], ranks = scored.map(() => []);
     for (let b = 0; b < MODEL.boot; b++) {
@@ -288,21 +291,21 @@
     const breakEven = [250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000].find((T) => netAt(T) > 0) ?? null;
     const day = (n) => new Date(Date.parse(`${v.start}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
     const end = day(weeks * 7);
-    const why = v.family ? ` ${v.family.name} already records ${v.family.symbol}, so rewards may come in ${v.family.symbol}.` : v.parent ? ` DefiLlama files ${n} under a parent: note which, since a token may come from it.` : '';
+    const S = BOOK.steps, why = v.family ? fill(S.family, { fam: v.family.name, sym: v.family.symbol }) : v.parent ? words(S.parent) : '';
     const steps = [
-      { tag: 'Setup', do: `Make a fresh ${chainClass(c) === 'sol' ? 'Solana' : chainClass(c) === 'btc' ? 'Bitcoin' : chainClass(c) === 'alt' ? c : 'EVM'} wallet used only for this farm and keep its seed offline.`, cost: '$0', time: '10 min' },
-      { tag: 'Verify', do: words(BOOK.steps.verify) + why, cost: '$0', time: '15 min' },
-      { tag: 'Check', do: words(BOOK.steps.check), cost: '$0', time: '10 min' },
+      { tag: 'Setup', do: fill(S.setup, { w: { sol: 'Solana', btc: 'Bitcoin', alt: c }[chainClass(c)] ?? 'EVM' }), cost: '$0', time: '10 min' },
+      { tag: 'Verify', do: words(S.verify) + why, cost: '$0', time: '15 min' },
+      { tag: 'Check', do: words(S.check), cost: '$0', time: '10 min' },
       { tag: 'Fund', do: words(BOOK.fund[chainClass(c)]), cost: `about $1 to $3 withdrawal fee`, time: '15 min' },
       { tag: 'Enter', do: `${words(play.enter)} Send a $100 test first.`, cost: `${cents(coreTx * g)} gas (${coreTx} tx); ${play.fee}`, time: kind === 'rwa' ? '1 to 3 days, then 30 min' : '15 min' },
     ];
-    if (second) steps.push({ tag: 'Spread', do: fill(BOOK.steps.spread, { own: own(n), second, k: p.chains.length }), cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
+    if (second) steps.push({ tag: 'Spread', do: fill(S.spread, { own: own(n), second, k: p.chains.length }), cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
     steps.push(
       { tag: 'Cadence', do: `${words(play.weekly)} Mondays from ${v.start} to ${end} (${weeks} weeks, ${v.window.toLowerCase()} window).`, cost: weekTx ? `${cents(weekTx * g)} a week, ${cents(weeks * weekTx * g)} in all` : 'no gas', time: `10 min a week for ${weeks} weeks` },
-      { tag: 'Watch', do: `Each Monday, leave if TVL prints below ${short(p.tvl_usd * (1 + v.stop))} (${Math.round(v.stop * 100)}% in a week from today's ${short(p.tvl_usd)}, worse than 95% of this board's weeks), if withdrawals pause, or once ${n} names a snapshot date.`, cost: '$0', time: '5 min a week' },
-      { tag: 'Exit', do: fill(BOOK.steps.exit, { own: own(n), end }), cost: `${cents(3 * g)} gas`, time: '25 min' },
-      { tag: 'Record', do: words(BOOK.steps.record), cost: '$0', time: '15 min in all' },
-      { tag: 'Budget', do: `At ${D} for ${weeks} weeks: modelled drop ${cents(drop)} (${(share * 100).toFixed(1)}% of the implied value, pro rata to your slice of TVL, launch odds counted) minus gas ${cents(gas)}${earns ? ' (its own yield is taken to match a T-bill)' : ` and a ${MODEL.tbill * 100}% T-bill's ${cents(opp)}`} = ${net < 0 ? '-' : ''}${cents(Math.abs(net))} for ${hours.toFixed(1)} h of work: ${verdict}, ${reason}. ${breakEven ? `Pays from a ${usd(breakEven)} ticket.` : 'No ticket up to $100,000 pays at this share.'}`, cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
+      { tag: 'Watch', do: fill(S.watch, { n, floor: short(p.tvl_usd * (1 + v.stop)), pct: Math.round(v.stop * 100), tvl: short(p.tvl_usd) }), cost: '$0', time: '5 min a week' },
+      { tag: 'Exit', do: fill(S.exit, { own: own(n), end }), cost: `${cents(3 * g)} gas`, time: '25 min' },
+      { tag: 'Record', do: words(S.record), cost: '$0', time: '15 min in all' },
+      { tag: 'Budget', do: fill(S.budget, { D, weeks, drop: cents(drop), pct: (share * 100).toFixed(1), gas: cents(gas), idle: earns ? S.earns : fill(S.forgo, { rate: MODEL.tbill * 100, opp: cents(opp) }), net: (net < 0 ? '-' : '') + cents(Math.abs(net)), hours: hours.toFixed(1), verdict, reason, pays: breakEven ? fill(S.pays, { t: usd(breakEven) }) : S.nopay }), cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
     );
     return { kind, chain: c, second, ticket, share, weeks, drop, gas, opp, net, hours, perHour, verdict, reason, breakEven, end, steps };
   }
@@ -314,7 +317,7 @@
     BOOK = playbook;
     const asOf = snapshot.as_of, watch = new Set(snapshot.watchlist), all = snapshot.protocols;
     const dated = all.map((p) => ageDays(asOf, p.listed_at)).filter((a) => a !== null);
-    // Family (a same-brand token, or a parent on record) is flagged, not priced: a child may share the family's token.
+    // Family (a same-brand token, or a parent on record) is flagged, not priced.
     const brands = new Map();
     for (const p of all.filter(recordsToken).sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || bySlug(a, b))) {
       const b = brandOf(p.name);
