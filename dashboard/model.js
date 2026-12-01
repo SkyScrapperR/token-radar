@@ -121,10 +121,7 @@
     return { loo, wf, looMiss: miss(loo), wfMiss: miss(wf) };
   }
 
-  /**
-   * Order-free term choice: score every subset of `terms`; keep the one with the lowest mean of its two held-out
-   * errors among those its random-noise twin does not beat on both. Each term's row toggles it on that set.
-   */
+  /** Order-free term choice: of every subset, the lowest mean held-out error that a noise twin cannot beat on both. */
   function bestSubset(terms, score, errs) {
     const memo = new Map(), at = (c) => { const k = c.join(); if (!memo.has(k)) memo.set(k, score(c)); return memo.get(k); };
     const ok = (c) => { const [a, b] = errs(at(c)), [na, nb] = errs(at([...c, 'noise'])); return na >= a || nb >= b; };
@@ -248,9 +245,8 @@
 
   // farm plans and their economics
 
-  // Chains that need their own wallet; any other is taken as EVM.
-  const NON_EVM = /^(Stellar|Sui|Aptos|Provenance|Ripple|Algorand|Bittensor|Tron|Noble|Strato|XION|Canton|Qubic|Stacks|Starknet|Bifrost Network|Proton|Near|TON|Cardano)$/;
-  const chainClass = (c) => (c === 'Ethereum' ? 'eth' : c === 'Bitcoin' ? 'btc' : c === 'Solana' ? 'sol' : NON_EVM.test(c) ? 'alt' : 'evm');
+  // Chains that need their own wallet are listed in the playbook; any other is taken as EVM.
+  const chainClass = (c) => (c === 'Ethereum' ? 'eth' : c === 'Bitcoin' ? 'btc' : c === 'Solana' ? 'sol' : BOOK.non_evm.includes(c) ? 'alt' : 'evm');
   const GAS = { eth: 3, btc: 2, sol: 0.01, evm: 0.05, alt: 0.05 };
   const gasPerTx = (c) => (c === 'Tron' ? 1 : GAS[chainClass(c)]);
   const WEEKS = { Fresh: 13, Maturing: 9, Overdue: 6, Undated: 9 };
@@ -287,12 +283,12 @@
     // A week already past the stop line would end the plan on day one: never FARM until TVL steadies.
     const tripped = p.change_7d !== null && p.change_7d / 100 <= v.stop;
     const verdict = net <= 0 ? 'SKIP' : perHour < MODEL.farm_per_hour || tripped ? 'MARGINAL' : 'FARM';
-    const reason = verdict === 'FARM' ? `clears ${usd(MODEL.farm_per_hour)} an hour` : net > 0 && tripped ? 'pays, but this week already broke the stop rule' : verdict === 'MARGINAL' ? `pays, but under ${usd(MODEL.farm_per_hour)} an hour` : gas >= drop ? 'gas eats the drop' : 'the T-bill forgone beats the drop';
+    const reason = fill(BOOK.why[verdict === 'FARM' ? 'farm' : net > 0 && tripped ? 'stop' : net > 0 ? 'slow' : gas >= drop ? 'gas' : 'tbill'], { h: usd(MODEL.farm_per_hour) });
     const netAt = (T) => (v.implied * share * T) / (pool + T) - gas - (earns ? 0 : (T * MODEL.tbill * weeks * 7) / 365);
     const breakEven = [250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000].find((T) => netAt(T) > 0) ?? null;
     const day = (n) => new Date(Date.parse(`${v.start}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
     const end = day(weeks * 7);
-    const S = BOOK.steps, why = v.family ? fill(S.family, { fam: v.family.name, sym: v.family.symbol }) : v.parent ? words(S.parent) : '';
+    const S = BOOK.steps, why = v.family ? fill(S.family, { fam: v.family.name, sym: v.family.symbol }) : v.parent ? words(S.parent) : v.module ? fill(S.module, { n, c: v.module }) : '';
     const steps = [
       { tag: 'Setup', do: fill(S.setup, { w: { sol: 'Solana', btc: 'Bitcoin', alt: c }[chainClass(c)] ?? 'EVM' }), cost: '$0', time: '10 min' },
       { tag: 'Verify', do: words(S.verify) + why, cost: '$0', time: '15 min' },
@@ -356,7 +352,7 @@
       const sib = sibling(p), family = sib ? { name: sib.name, symbol: sib.symbol ?? sib.gecko_id } : null;
       const launchOdds = r4(odds.odds(f, p.category));
       const implied = Math.max(1, Math.round(ifLaunch * launchOdds));
-      return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), stop, start };
+      return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), stop, start, module: p.chains.find((c) => brandOf(c).length > 3 && brandOf(c) === brandOf(p.name)) ?? null };
     }).sort((a, b) => b.implied - a.implied || bySlug(a.p, b.p));
     const boot = bootstrap(comps, value.spec, scored);
     value.sd = boot.sd;
@@ -369,7 +365,7 @@
         value_if_launch_usd: v.ifLaunch, launch_odds: v.launchOdds, implied_value_usd: v.implied,
         band_usd: { p10: band(v.implied)[0], p25: band(v.implied)[1], p75: band(v.implied)[2], p90: band(v.implied)[3] },
         model: {
-          log_multiple: r4(v.logMult), family_token: v.family, parent_on_record: v.parent,
+          log_multiple: r4(v.logMult), family_token: v.family, parent_on_record: v.parent, chain_module: v.module,
           parts: [['base', r4(value.fit.w[0])], ...value.fit.cols.map((t, j) => [t, r4(value.fit.w[j + 1] * v.f[t])]), ...(value.spec.category ? [['category', r4(value.fit.effect[p.category] ?? 0)]] : [])],
         },
         farm: { kind: plan.kind, ticket_usd: plan.ticket, drop_share: plan.share, weeks: plan.weeks, modelled_drop_usd: Math.round(plan.drop * 100) / 100, gas_usd: Math.round(plan.gas * 100) / 100, tbill_usd: Math.round(plan.opp * 100) / 100, net_usd: Math.round(plan.net * 100) / 100, hours: Math.round(plan.hours * 10) / 10, net_per_hour_usd: Math.round(plan.perHour * 100) / 100, verdict: plan.verdict, reason: plan.reason, break_even_ticket_usd: plan.breakEven, stop_pct: r4(stop * 100), start_date: start, end_date: plan.end },

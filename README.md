@@ -21,7 +21,7 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
   - kept: size, category and 7-day growth (0.199 5-fold, 0.229 by time, against 0.250 for the base rate);
   - category enters as its token rate among the training rows only, shrunk toward the base rate, so no held-out test sees its own answer. Risk curators rarely tokenize, so their odds fall to about 40%;
   - 7-day growth carries a weight of −4.2 ± 1.6 log-odds: a pool growing fast this week is less likely to have a token yet;
-  - a sibling token or a parent on record is flagged, not priced;
+  - a sibling token, a parent on record, or a name taken from the protocol's own chain (15 rows, such as a DEX named after its L1, whose rewards may come in that chain's token) is flagged, not priced;
   - a calibration table compares the held-out odds with what the peers record (by fifth: 12/14%, 33/39%, 52/50%, 68/66%, 85/81%).
 - **Farm verdict:** modelled drop = implied value × drop share × ticket ÷ (pool + ticket), minus gas by chain and, for idle deposits, a 4% T-bill.
   - The pool is TVL carried one more week at its 7-day pace (within ±30%): a fast-growing pool dilutes your slice. So 7-day growth counts twice, through the odds (fitted) and through the pool (mechanical); as a price term it failed the held-out tests, and each detail waterfall shows it at ×1.00 with that reason.

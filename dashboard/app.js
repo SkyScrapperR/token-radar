@@ -25,8 +25,8 @@
   const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`;
   const verdictChip = (v) => chip(v, v.toLowerCase());
   const flags = (r) => (r.on_watchlist ? chip('Watchlist', 'watch') : r.tvl_usd < R.floor_usd ? chip('Early', 'early') : '') +
-    (r.model.family_token ? chip(`Sibling ${esc(r.model.family_token.symbol)}`, 'warn') : '') + (r.model.parent_on_record ? chip('Has parent', 'warn') : '');
-  const vOf = (r) => ({ implied: r.implied_value_usd, window: r.launch_window, family: r.model.family_token, parent: r.model.parent_on_record, stop: R.stop, start: R.start });
+    (r.model.family_token ? chip(`Sibling ${esc(r.model.family_token.symbol)}`, 'warn') : '') + (r.model.parent_on_record ? chip('Has parent', 'warn') : '') + (r.model.chain_module ? chip('Chain app', 'warn') : '');
+  const vOf = (r) => ({ implied: r.implied_value_usd, window: r.launch_window, family: r.model.family_token, parent: r.model.parent_on_record, module: r.model.chain_module, stop: R.stop, start: R.start });
 
   // state and shell
   const S = { ticket: md.ticket, share: md.share };
@@ -190,7 +190,7 @@
     for (const [t, x] of m.parts) { run *= Math.exp(x); fall.push([`× ${TERM[t]}`, times(Math.exp(x)), money(run), t === 'base' ? `fitted intercept over ${L.comps} traded tokens` : t === 'size' ? `TVL ${money(r.tvl_usd)} against $100M` : t === 'age' ? `${span(r.age_days)} listed${r.age_days === null ? ' (median assumed)' : ''}` : t === 'chains' ? `${r.chains.length} chain${r.chains.length > 1 ? 's' : ''}` : '']); }
     if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)}; moves the odds and pool, not the value`]);
     fall.push(['= Value if it launches', '', `<b>${money(r.value_if_launch_usd)}</b>`, 'what the fit says a token would trade at']);
-    fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record ? '; family flagged, not priced' : ''}`]);
+    fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record || m.chain_module ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
     const x = Math.log(r.tvl_usd);
     const near = [...R.comps].sort((a, c) => (c.p.category === r.category) - (a.p.category === r.category) || Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 5);

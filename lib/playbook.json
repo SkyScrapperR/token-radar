@@ -24,7 +24,10 @@
     "pay": { "tx": 2, "weekTx": 0, "idle": true, "enter": "Load {D} into a wallet that pays through {n} on {c} and send one $5 test payment to yourself.", "weekly": "Each week, route 3 small payments through {n} (fees are cents).", "fee": "plus network fees per payment" },
     "bridge": { "tx": 2, "weekTx": 1, "idle": true, "enter": "Bridge {D} of USDC through {n} from {c} to a second chain it supports, then back.", "weekly": "Once a week, move about $100 through {n} between two chains.", "fee": "plus the bridge fee" }
   },
+  "why": { "farm": "clears {h} an hour", "stop": "pays, but this week already broke the stop rule", "slow": "pays, but under {h} an hour", "gas": "gas eats the drop", "tbill": "the T-bill forgone beats the drop" },
+  "non_evm": ["Stellar", "Sui", "Aptos", "Provenance", "Ripple", "Algorand", "Bittensor", "Tron", "Noble", "Strato", "XION", "Canton", "Qubic", "Stacks", "Starknet", "Bifrost Network", "Proton", "Near", "TON", "Cardano"],
   "steps": {
+    "module": " {n} is named after its chain, {c}: rewards may come in that chain's token, if it has one.",
     "setup": "Make a fresh {w} wallet used only for this farm and keep its seed offline.",
     "family": " {fam} already records {sym}, so rewards may come in {sym}.",
     "parent": " DefiLlama files {n} under a parent: note which, since a token may come from it.",
