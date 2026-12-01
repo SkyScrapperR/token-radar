@@ -46,7 +46,7 @@
     [ordered, `ranks 1–${rows.length}, values never rise`],
     [onList === snap.watchlist.length, `watchlist ${onList}/${snap.watchlist.length}`],
     [ledgerSum === L.protocols, `ledger ${ledgerSum}/${L.protocols} protocols`],
-    [![...val.tests, ...odd.tests].some((t) => t.term === 'noise' && t.kept), `fitted on ${L.comps} traded tokens, ${val.tests.filter((t) => t.kept).length - 1} of ${val.tests.length - 2} value terms kept, noise control rejected`],
+    [![...val.tests, ...odd.tests].some((t) => t.term === 'noise' && t.kept), `${L.comps} comps, ${val.tests.filter((t) => t.kept).length - 1}/${val.tests.length - 2} terms kept, noise rejected`],
   ];
   const strip = () => `<p class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'} ${t}</span>`).join('')}</p>`;
 
@@ -87,7 +87,7 @@
     const parts = [['Ranked', L.board, 'c1'], ['Traded comps', L.comps, 'c2'], ['Other priced tokens', L.priced_other, 'c3'], ['Token, no market cap', L.token_no_cap, 'c4'], ['Set aside by rule', L.set_aside, 'c5']];
     main.innerHTML = `
       <section class="head"><h1>${rows.length} protocols record no token. Here is what each launch could be worth.</h1>
-      <p class="lede"><b>Implied value = value if it launches × launch odds.</b> The value is a size curve fitted on the snapshot's ${L.comps} traded tokens; the odds are the peers' record of recording a token by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}. Every term, 7-day growth included, is kept only if it passes held-out tests. Estimates, not prices.</p></section>
+      <p class="lede"><b>Implied value = value if it launches × launch odds.</b> ${copy('board', { comps: L.comps, odds: odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed') })}</p></section>
       ${strip()}
       <dl class="kpis">
         <div><dt>Ranked, no token yet</dt><dd>${rows.length}</dd><small>${onList} watchlist · ${rows.filter((r) => tierOf(r) === 'early').length} early · ${rows.filter((r) => tierOf(r) === 'off').length} off-list</small></div>
@@ -151,6 +151,7 @@
     const active = [f.q && `“${esc(f.q)}”`, f.cat, f.chain && `on ${f.chain}`, f.tier && TIERS[f.tier], f.verdict && `${f.verdict.toLowerCase()} at ${money(S.ticket)}`].filter(Boolean);
     box.innerHTML = `<p class="count"><span><b>${list.length}</b> of ${rows.length}${active.length ? ` · ${active.join(' · ')}` : ''} · sorted by ${COLS.find((c) => c[0] === f.sort)[1].toLowerCase()} · ${money(list.reduce((s, r) => s + r.implied_value_usd, 0))} implied</span>
       <span>Plan at ${money(S.ticket)}, ${S.share * 100}% drop share · <button type="button" data-x="csv">CSV</button> <button type="button" data-x="json">JSON</button>${active.length || f.sort !== 'rank' ? ' · <a href="#/">Reset</a>' : ''}</span></p>
+      <p class="best">Best farms now at ${money(S.ticket)}: ${[...rows].sort((a, b) => plans.get(b.slug).perHour - plans.get(a.slug).perHour).slice(0, 4).map((r) => `<a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a> ${signed(plans.get(r.slug).perHour)}/h`).join(' · ')}</p>
       <div class="wrap"><table class="board"><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="10" class="empty">No protocol matches.</td></tr>'}</tbody></table></div>`;
     box.querySelectorAll('th button').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.sort;
@@ -182,7 +183,7 @@
     fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `peers' record by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
     const x = Math.log(r.tvl_usd);
-    const near = [...R.comps].sort((a, c) => Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 6);
+    const near = [...R.comps].sort((a, c) => Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 5);
     // What moves it: the same fit and odds re-run on an edited record, then the same farm budget.
     const shift = (d) => d && new Date(Date.parse(`${d}T00:00:00Z`) - 182 * 864e5).toISOString().slice(0, 10);
     const what = [['As it is', {}], ['TVL −30%', { tvl_usd: r.tvl_usd * 0.7 }], ['7-day growth +20 pts', { change_7d: (r.change_7d ?? 0) + 20 }], ['Six more months, no token', { listed_at: shift(r.listed_at) }], ['One more chain', { chains: [...r.chains, '+'] }]].map(([t, d]) => {
@@ -209,8 +210,7 @@
           <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...md.tickets.map(money)], grid)}
           <h3>What moves it</h3>${table('mini', ['Re-run with', 'Odds', 'Implied', 'Verdict · net/h'], what)}
           <p class="note">Drop = implied value × share × ticket ÷ (TVL + ticket). FARM needs a positive net and ${money(md.farm_per_hour)} an hour. A deposit that earns its own yield is taken to match a ${md.tbill * 100}% T-bill; idle margin, bets and bridges forgo it.</p></section>
-        <section class="card"><h2>Nearest traded comps by TVL</h2>${table('mini', ['Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL'], near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}
-          <p class="note">Neighbours are a check, not the price: the curve is fitted on all ${L.comps}. Their spread is why the range is wide.</p></section>
+        <section class="card"><h2>Nearest traded comps by TVL</h2>${table('mini', ['Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL'], near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}${scatter(r)}</section>
       </div></div>`;
     window.scrollTo(0, 0);
   }
@@ -227,8 +227,8 @@
     main.innerHTML = `<section class="head"><h1>${R.set_aside.length} tokenless records set aside</h1><p class="lede">${copy('aside', {})}</p></section>
       <div class="wrap">${table('board plain', ['Record', 'Category', 'TVL', 'Why'], R.set_aside.map((s) => [esc(s.name), esc(s.category || '—'), money(s.tvl_usd), esc(s.reason)]))}</div>`;
   }
-  function scatter() {
-    const W = 560, H = 300, xs = R.comps.map((c) => Math.log10(c.p.tvl_usd)), ys = R.comps.map((c) => Math.log10(c.p.mcap_usd));
+  function scatter(me) {
+    const W = 560, H = me ? 230 : 300, xs = R.comps.map((c) => Math.log10(c.p.tvl_usd)), ys = R.comps.map((c) => Math.log10(c.p.mcap_usd));
     const [x0, x1, y0, y1] = [Math.min(...xs) - 0.1, Math.max(...xs) + 0.1, Math.min(...ys) - 0.2, Math.max(...ys) + 0.2];
     const px = (v) => (40 + ((v - x0) / (x1 - x0)) * (W - 50)).toFixed(1), py = (v) => (H - 30 - ((v - y0) / (y1 - y0)) * (H - 40)).toFixed(1);
     const mean = (t) => R.comps.reduce((s, c) => s + c.f[t], 0) / R.comps.length;
@@ -239,13 +239,14 @@
       ${ticks.map((v) => `<line x1="${px(v)}" x2="${px(v)}" y1="10" y2="${H - 30}"/><text x="${px(v)}" y="${H - 12}">${tick(v)} TVL</text>`).join('')}
       ${[5, 6, 7, 8, 9].filter((v) => v > y0 && v < y1).map((v) => `<text x="4" y="${py(v)}" class="l">${tick(v)}</text>`).join('')}
       ${R.comps.map((c, i) => `<circle cx="${px(xs[i])}" cy="${py(ys[i])}" r="3.5"><title>${esc(c.p.name)}: ${money(c.p.tvl_usd)} TVL, ${money(c.p.mcap_usd)} cap</title></circle>`).join('')}
-      <path d="M${px(x0 + 0.1)} ${py(line(x0 + 0.1))} L${px(x1 - 0.1)} ${py(line(x1 - 0.1))}"/></svg>`;
+      <path d="M${px(x0 + 0.1)} ${py(line(x0 + 0.1))} L${px(x1 - 0.1)} ${py(line(x1 - 0.1))}"/>
+      ${me ? ((X, Y) => `<circle class="me" cx="${X}" cy="${Y}" r="7"/><text class="me" x="${X > 330 ? X - 12 : X + 12}" y="${Y - 10}" style="text-anchor:${X > 330 ? 'end' : 'start'}">${esc(me.name)}: ${money(me.value_if_launch_usd)} if it launches</text>`)(+px(Math.log10(me.tvl_usd)), +py(Math.log10(me.value_if_launch_usd))) : ''}</svg>`;
   }
   function method() {
     tabs('method');
     const w = val.fit.w, slope = 1 + (val.fit.cols.includes('size') ? w[1 + val.fit.cols.indexOf('size')] : 0);
     main.innerHTML = `<section class="head"><h1>Method: fitted on the snapshot, tested before it is believed</h1>
-      <p class="lede">Implied value = value if it launches × launch odds. Both halves are fitted on this snapshot alone and every candidate term must lower a held-out error to stay. No protocol is scored by name; the only names in model.js are the house rule's exchange prefixes.</p></section>
+      <p class="lede">${copy('method', {})}</p></section>
       <div class="grid2">
         <section class="card"><h2>Value if it launches</h2>
           <p class="note">${copy('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}</p>

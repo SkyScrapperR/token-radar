@@ -59,6 +59,7 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; }
 .seg input:focus-visible + span { outline: 3px solid var(--acc); }
 .count { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; margin: 0 0 .45rem; color: var(--ink2); font-size: .9rem; }
 .count b { color: var(--ink); font-size: 1.05rem; }
+.best { margin: -.2rem 0 .5rem; font-size: .88rem; color: var(--ink2); }
 .count button { font: inherit; font-size: .8rem; font-weight: 650; color: var(--acc); background: var(--card); border: 1px solid var(--line2); border-radius: 6px; padding: 0 .5rem; cursor: pointer; }
 .wrap { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
@@ -124,6 +125,8 @@ td small { display: block; color: var(--mute); font-size: .78rem; white-space: n
 .scatter .l { text-anchor: start; }
 .scatter circle { fill: var(--blue); fill-opacity: .55; }
 .scatter path { stroke: var(--acc); stroke-width: 2.5; fill: none; }
+.scatter circle.me { fill: var(--amber); fill-opacity: 1; stroke: var(--bg); stroke-width: 2; }
+.scatter text.me { fill: var(--amber); font-size: 12px; font-weight: 700; }
 .foot { color: var(--mute); font-size: .8rem; padding-top: 0; }
 @media (max-width: 900px) {
   .top, main, .foot { padding-left: 1rem; padding-right: 1rem; }
