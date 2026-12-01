@@ -121,14 +121,15 @@
     return { loo, wf, looMiss: miss(loo), wfMiss: miss(wf) };
   }
 
-  /** Order-free term choice: of every subset, the lowest mean held-out error that a noise twin cannot beat on both. */
+  /** Order-free term choice: of every subset, the lowest mean held-out error that a noise twin cannot beat on both (else the lowest). */
   function bestSubset(terms, score, errs) {
     const memo = new Map(), at = (c) => { const k = c.join(); if (!memo.has(k)) memo.set(k, score(c)); return memo.get(k); };
     const ok = (c) => { const [a, b] = errs(at(c)), [na, nb] = errs(at([...c, 'noise'])); return na >= a || nb >= b; };
     let best = null;
     for (let m = 0; m < 1 << terms.length; m++) {
       const c = terms.filter((_, i) => (m >> i) & 1), [a, b] = errs(at(c));
-      if (ok(c) && (!best || a + b < best.e)) best = { c, e: a + b };
+      const e = a + b + (ok(c) ? 0 : 1e9);
+      if (!best || e < best.e) best = { c, e };
     }
     const flip = (t) => terms.filter((x) => (x === t) !== best.c.includes(x));
     return { cols: best.c, s: at(best.c), base: at([]), rows: [...terms.map((t) => ({ term: t, kept: best.c.includes(t), ok: ok(flip(t)), s: at(flip(t)) })), { term: 'noise', kept: false, ok: true, s: at([...best.c, 'noise']) }] };
@@ -353,7 +354,7 @@
       const sib = sibling(p), family = sib ? { name: sib.name, symbol: sib.symbol ?? sib.gecko_id } : null;
       const launchOdds = r4(odds.odds(f, p.category));
       const implied = Math.max(1, Math.round(ifLaunch * launchOdds));
-      return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), stop, start, module: p.chains.find((c) => brandOf(c).length > 3 && brandOf(c) === brandOf(p.name)) ?? null };
+      return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), stop, start, module: p.category === 'Chain' ? null : p.chains.find((c) => brandOf(c).length > 3 && brandOf(c) === brandOf(p.name)) ?? null };
     }).sort((a, b) => b.implied - a.implied || bySlug(a.p, b.p));
     const boot = bootstrap(comps, value.spec, scored);
     value.sd = boot.sd;

@@ -152,7 +152,7 @@ const board = {
     value_terms: radar.value.tests.map((t: { term: string; loo: number; wf: number; kept: boolean; ok?: boolean }) => ({ term: t.term, loo_miss: +t.loo.toFixed(4), by_time_miss: +t.wf.toFixed(4), kept: t.kept, noise_beats_it: !t.kept && t.ok === false })),
     odds_kept: { terms: ['age', ...radar.odds.cols], brier_5fold: +radar.odds.brier.toFixed(4), brier_by_time: +radar.odds.time.toFixed(4) },
     odds_terms: radar.odds.tests.map((t: { term: string; brier: number; time: number; kept: boolean; ok?: boolean }) => ({ term: t.term, brier_5fold: +t.brier.toFixed(4), brier_by_time: +t.time.toFixed(4), kept: t.kept, noise_beats_it: !t.kept && t.ok === false })),
-    value_bootstrap_se: radar.value.sd.map((x: number) => +x.toFixed(4)),
+    value_bootstrap_se: Object.fromEntries(radar.value.sd.map((x: number, i: number) => [i ? radar.value.fit.cols[i - 1] : 'intercept', +x.toFixed(4)])),
     odds_base_brier: +radar.odds.baseBrier.toFixed(4),
     range_coverage_by_time: { p25_p75: +radar.value.cover50.toFixed(4), p10_p90: +radar.value.cover80.toFixed(4) },
   },

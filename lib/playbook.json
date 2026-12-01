@@ -31,7 +31,7 @@
     "setup": "Make a fresh {w} wallet used only for this farm and keep its seed offline.",
     "family": " {fam} already records {sym}, so rewards may come in {sym}.",
     "parent": " DefiLlama files {n} under a parent: note which, since a token may come from it.",
-    "watch": "Each Monday, leave if TVL prints below {floor} ({pct}% in a week from today's {tvl}, worse than 95% of this board's weeks), if withdrawals pause, or once {n} names a snapshot date.",
+    "watch": "Each Monday, leave if any week's TVL change is worse than {pct}% (worse than 95% of this board's weeks) or TVL prints below {floor} ({pct}% from today's {tvl}), if withdrawals pause, or once {n} names a snapshot date.",
     "budget": "At {D} for {weeks} weeks: modelled drop {drop} ({pct}% of the implied value, pro rata to your slice of TVL, launch odds counted) minus gas {gas}{idle} = {net} for {hours} h of work: {verdict}, {reason}. {pays}",
     "earns": " (its own yield is taken to match a T-bill)",
     "forgo": " and a {rate}% T-bill's {opp}",

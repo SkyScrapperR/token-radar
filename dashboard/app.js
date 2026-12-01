@@ -165,7 +165,7 @@
       const out = list.map((r) => { const p = plans.get(r.slug); return { rank: r.rank, slug: r.slug, name: r.name, tvl_usd: r.tvl_usd, launch_odds: r.launch_odds, value_if_launch_usd: r.value_if_launch_usd, implied_value_usd: r.implied_value_usd, verdict: p.verdict, ticket_usd: p.ticket, net_usd: +p.net.toFixed(2) }; });
       if (!out.length) return;
       const csv = b.dataset.x === 'csv';
-      const text = csv ? [Object.keys(out[0]), ...out.map(Object.values)].map((r) => r.map((v) => JSON.stringify(v)).join(',')).join('\n') : JSON.stringify(out, null, 1);
+      const text = csv ? [Object.keys(out[0]), ...out.map(Object.values)].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n') : JSON.stringify(out, null, 1);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text], { type: csv ? 'text/csv' : 'application/json' }));
       a.download = `token-radar.${b.dataset.x}`;
