@@ -169,7 +169,7 @@
    * As a launch curve F, a tokenless protocol's odds are (F(late) - F(now)) / (1 - F(now)), late = the P95 age.
    */
   function oddsModel(pop) {
-    // Category enters as its shrunk token rate (logit), from the training rows only.
+    // Category enters as its shrunk token rate (logit), from training rows only.
     let rate = null;
     const fitRate = (rows) => {
       const base = rows.reduce((s, r) => s + r.y, 0) / rows.length, m = new Map();
@@ -201,7 +201,8 @@
       return { n: b.length, said: b.reduce((s, x) => s + x[0], 0) / b.length, saw: b.reduce((s, x) => s + x[1], 0) / b.length };
     });
     const d = design(cols), w = logistic(fitRate(pop).map((r) => ({ x: d(r), y: r.y })));
-    const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => logistic(pop.map(() => pop[Math.floor(next() * pop.length)]).map((r) => ({ x: d(r), y: r.y }))));
+    const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => logistic(fitRate(pop.map(() => pop[Math.floor(next() * pop.length)])).map((r) => ({ x: d(r), y: r.y }))));
+    fitRate(pop);
     const sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[j] - m) ** 2, 0) / (ws.length - 1)); });
     const late = quantile(pop.map((r) => r.f.age), 0.95);
     const F = (f, c) => sigmoid(d({ f, c }).reduce((t, x, i) => t + x * w[i], 0));
@@ -242,7 +243,7 @@
     return { sd, range: ranks.map((r) => [Math.round(quantile(r, 0.1)), Math.round(quantile(r, 0.9))]) };
   }
 
-  // Chains that need their own wallet are listed in the playbook; any other is taken as EVM.
+  // Chains needing their own wallet are listed in the playbook; others count as EVM.
   const chainClass = (c) => (c === 'Ethereum' ? 'eth' : c === 'Bitcoin' ? 'btc' : c === 'Solana' ? 'sol' : BOOK.non_evm.includes(c) ? 'alt' : 'evm');
   const GAS = { eth: 3, btc: 2, sol: 0.01, evm: 0.05, alt: 0.05 };
   const gasPerTx = (c) => (c === 'Tron' ? 1 : GAS[chainClass(c)]);
