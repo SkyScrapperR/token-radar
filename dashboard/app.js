@@ -53,7 +53,7 @@
   const total = rows.reduce((s, r) => s + r.implied_value_usd, 0);
   const TABS = [
     ['', 'Pre-token board', rows.length],
-    ['trading', 'Token trades', radar.trading.length],
+    ['trading', 'Token on record', radar.trading.length],
     ['aside', 'Set aside', radar.set_aside.length],
     ['method', 'Method', null],
   ];
@@ -134,7 +134,8 @@
         <dl class="kpis">
           <div><dt>Watchlist covered</dt><dd>${rows.filter((r) => r.on_watchlist).length}<small> / ${radar.counts.watchlist}</small></dd></div>
           <div><dt>Board implied total</dt><dd>${money(total)}<small> est.</small></dd></div>
-          <div><dt>Token already trades</dt><dd>${radar.trading.length}<small> set apart</small></dd></div>
+          <div><dt>Token on record</dt><dd>${radar.trading.length}<small> set apart</small></dd></div>
+          <div><dt>Early: fresh and growing</dt><dd><a href="#/?win=Fresh&amp;grow=1">${rows.filter((r) => r.launch_window === 'Fresh' && r.change_7d > 0).length}<small> view →</small></a></dd></div>
         </dl>
       </section>
       <section class="formula" aria-label="How implied value is computed">

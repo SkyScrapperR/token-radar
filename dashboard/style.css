@@ -54,9 +54,11 @@ h2 small { font-weight: 500; color: var(--muted); font-size: .85rem; margin-left
 .lede b { color: var(--ink); }
 
 /* hero, KPIs, formula */
-.hero { display: grid; grid-template-columns: 1fr auto; gap: 2.5rem; align-items: end; margin-bottom: 1.2rem; }
+.hero { display: grid; grid-template-columns: 1fr auto; gap: 2rem; align-items: end; margin-bottom: 1.2rem; }
+.hero h1 { font-size: 1.8rem; }
 .kpis { display: grid; grid-auto-flow: column; margin: 0; }
-.kpis div { padding: .7rem 1.2rem; border-left: 1px solid var(--line); }
+.kpis div { padding: .7rem 1.1rem; border-left: 1px solid var(--line); }
+.kpis a small { color: var(--accent); }
 .kpis div:first-child { border-left: 0; }
 .kpis dt { color: var(--muted); font-size: .8rem; white-space: nowrap; }
 .kpis dd { margin: 0; font-size: 1.6rem; font-weight: 720; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.02em; }

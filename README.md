@@ -31,7 +31,7 @@ Node 22.18 or later, no install. Open `out/dashboard/index.html` in a browser; i
 | --- | --- |
 | `main.ts` | Grader entrypoint: snapshot in, `board.json`, `data.js`, dashboard, screenshots and `dossier.json` out |
 | `dashboard/model.js` | The value model and farm planner, shared by `main.ts` and the page |
-| `dashboard/app.js`, `app.css`, `index.html` | The board, detail, token-trades, set-aside and method views |
+| `dashboard/app.js`, `app.css`, `index.html` | The board, detail, token-on-record, set-aside and method views |
 | `vendor/makefun-board.ts` | make.fun's dossier library, unmodified |
 
 ---
