@@ -1,5 +1,5 @@
-// Token Launch Radar: value model, launch odds and farm economics. main.ts writes board.json with it and the page
-// refits it in the browser: one computation. No protocol is scored by name; every coefficient is fitted on the snapshot.
+// Token Launch Radar model: value, launch odds and farm plans, run by main.ts and by the page.
+// No protocol is scored by name; every coefficient is fitted on the snapshot.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -22,7 +22,7 @@
     tbill: 0.04, // the ticket's risk-free yield
     farm_per_hour: 25, // FARM's floor per hands-on hour
   };
-  // 'noise' is a control: a random number per protocol that the selection must reject.
+  // 'noise' is a control: a random number per protocol the selection must reject.
   const TERMS = ['size', 'category', 'growth', 'age', 'chains', 'noise'];
 
   // The house's watchlist product rule, applied at every TVL.
@@ -32,7 +32,7 @@
   const EXCHANGE = /^(Binance|Coinbase|Bybit|Kraken|Bitget|OKX|Bitfinex|Gemini)/;
   function setAsideReason(p) {
     if (PRODUCT.has(p.category)) return `${p.category} category`;
-    if (VERSIONED.test(p.name)) return 'Versioned name (a release of another protocol)';
+    if (VERSIONED.test(p.name)) return 'Versioned name (a release)';
     if (WRAPPED.test(p.name)) return 'Wrapped or staked product';
     if (EXCHANGE.test(p.name)) return 'Exchange-branded product';
     return null;
@@ -41,6 +41,7 @@
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   const r4 = (x) => Math.round(x * 1e4) / 1e4;
   const bySlug = (a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
+  const byListed = (a, b) => (a.p.listed_at < b.p.listed_at ? -1 : a.p.listed_at > b.p.listed_at ? 1 : bySlug(a.p, b.p));
   const recordsToken = (p) => p.gecko_id !== null || p.symbol !== null;
   const brandOf = (name) => name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/)[0];
   const sigmoid = (t) => 1 / (1 + Math.exp(-t));
@@ -72,7 +73,7 @@
     return M.map((row, i) => row[n] / row[i]);
   }
 
-  /** A protocol's inputs: log TVL vs $100M, capped 7-day growth, log years listed, log chain count. */
+  /** Inputs: log TVL vs $100M, capped 7-day growth, log years listed, log chain count. */
   function features(p, ctx) {
     const age = ageDays(ctx.asOf, p.listed_at);
     return {
@@ -84,10 +85,7 @@
     };
   }
 
-  /**
-   * Fit log(cap / TVL) on comps by least squares over the numeric terms `spec` names, then a shrunk category
-   * effect on the residuals when spec.category: the returned function prices any protocol's log multiple.
-   */
+  /** Least squares of log(cap / TVL) on the terms `spec` names; category, if kept, as a shrunk residual mean. */
   function fitValue(comps, spec) {
     const cols = TERMS.filter((t) => t !== 'category' && spec[t]);
     const k = cols.length + 1;
@@ -121,7 +119,7 @@
     return { loo, wf, looMiss: miss(loo), wfMiss: miss(wf) };
   }
 
-  /** Order-free term choice: of every subset, the lowest mean held-out error that a noise twin cannot beat on both (else the lowest). */
+  /** Order-free choice: of every subset, the lowest mean held-out error that noise cannot improve on both (else the lowest). */
   function bestSubset(terms, score, errs) {
     const memo = new Map(), at = (c) => { const k = c.join(); if (!memo.has(k)) memo.set(k, score(c)); return memo.get(k); };
     const ok = (c) => { const [a, b] = errs(at(c)), [na, nb] = errs(at([...c, 'noise'])); return na >= a || nb >= b; };
@@ -132,7 +130,7 @@
       if (!best || e < best.e) best = { c, e };
     }
     const flip = (t) => terms.filter((x) => (x === t) !== best.c.includes(x));
-    return { cols: best.c, s: at(best.c), base: at([]), rows: [...terms.map((t) => ({ term: t, kept: best.c.includes(t), ok: ok(flip(t)), s: at(flip(t)) })), { term: 'noise', kept: false, ok: true, s: at([...best.c, 'noise']) }] };
+    return { cols: best.c, clean: ok(best.c), s: at(best.c), base: at([]), rows: [...terms.map((t) => ({ term: t, kept: best.c.includes(t), ok: ok(flip(t)), s: at(flip(t)) })), { term: 'noise', kept: false, ok: true, s: at([...best.c, 'noise']) }] };
   }
 
   function selectValueModel(comps, dated) {
@@ -141,7 +139,7 @@
     const tests = [{ term: 'flat', loo: pick.base.looMiss, wf: pick.base.wfMiss, kept: true }, ...pick.rows.map((r) => ({ term: r.term, loo: r.s.looMiss, wf: r.s.wfMiss, kept: r.kept, ok: r.ok }))];
     const q = [0.1, 0.25, 0.75, 0.9].map((x) => quantile(best.loo, x));
     const inside = (lo, hi) => best.wf.filter((r) => r >= lo && r <= hi).length / best.wf.length;
-    return { spec, tests, fit: fitValue(comps, spec), q, flat: tests[0], held: best, cover50: inside(q[1], q[2]), cover80: inside(q[0], q[3]) };
+    return { spec, tests, clean: pick.clean, fit: fitValue(comps, spec), q, flat: tests[0], held: best, cover50: inside(q[1], q[2]), cover80: inside(q[0], q[3]) };
   }
 
   /** Logistic fit of "records a token" on [1, ...xs] by Newton's method (a tiny ridge keeps it stable). */
@@ -165,10 +163,7 @@
     return w;
   }
 
-  /**
-   * Launch odds: "records a token" on years listed plus the terms bestSubset keeps (Brier, 5-fold and by time).
-   * As a launch curve F, a tokenless protocol's odds are (F(late) - F(now)) / (1 - F(now)), late = the P95 age.
-   */
+  /** Odds: "records a token" on years listed + kept terms; as a launch curve F, (F(late) - F(now)) / (1 - F(now)), late = P95 age. */
   function oddsModel(pop) {
     // Category enters as its shrunk token rate (logit), from training rows only.
     let rate = null;
@@ -180,42 +175,39 @@
     };
     const design = (cols) => (r) => [1, r.f.age, ...cols.map((t) => (t === 'category' ? rate(r.c) : r.f[t]))];
     const dot = (x, w) => x.reduce((t, v, i) => t + v * w[i], 0);
-    const older = [...pop].sort((a, b) => (a.p.listed_at < b.p.listed_at ? -1 : a.p.listed_at > b.p.listed_at ? 1 : bySlug(a.p, b.p)));
-    const half = older.length >> 1, newer = older.slice(half);
-    const score = (cols) => {
-      const d = design(cols), cv = [];
+    const mean = (P) => P.reduce((s, r) => s + r.y, 0) / P.length;
+    const scoreOn = (P) => (cols) => {
+      const d = design(cols), cv = [], older = [...P].sort(byListed), half = older.length >> 1, newer = older.slice(half);
       for (let fold = 0; fold < 5; fold++) {
-        const w = logistic(fitRate(pop.filter((_, i) => i % 5 !== fold)).map((r) => ({ x: d(r), y: r.y })));
-        pop.forEach((r, i) => { if (i % 5 === fold) cv[i] = sigmoid(dot(d(r), w)); });
+        const w = logistic(fitRate(P.filter((_, i) => i % 5 !== fold)).map((r) => ({ x: d(r), y: r.y })));
+        P.forEach((r, i) => { if (i % 5 === fold) cv[i] = sigmoid(dot(d(r), w)); });
       }
       const wt = logistic(fitRate(older.slice(0, half)).map((r) => ({ x: d(r), y: r.y })));
-      return { cv, brier: pop.reduce((s, r, i) => s + (cv[i] - r.y) ** 2, 0) / pop.length, time: newer.reduce((s, r) => s + (sigmoid(dot(d(r), wt)) - r.y) ** 2, 0) / newer.length };
+      return { cv, brier: P.reduce((s, r, i) => s + (cv[i] - r.y) ** 2, 0) / P.length, time: newer.reduce((s, r) => s + (sigmoid(dot(d(r), wt)) - r.y) ** 2, 0) / newer.length, base: newer.reduce((s, r) => s + (r.y - mean(older.slice(0, half))) ** 2, 0) / newer.length };
     };
-    const base = pop.reduce((s, r) => s + r.y, 0) / pop.length;
-    const baseBrier = pop.reduce((s, r) => s + (r.y - base) ** 2, 0) / pop.length;
-    const pick = bestSubset(['size', 'category', 'growth', 'chains'], score, (s) => [s.brier, s.time]), cols = pick.cols, best = pick.s;
+    const base = mean(pop), baseBrier = pop.reduce((s, r) => s + (r.y - base) ** 2, 0) / pop.length;
+    const T = ['size', 'category', 'growth', 'chains'], errs = (s) => [s.brier, s.time], pick = bestSubset(T, scoreOn(pop), errs), cols = pick.cols, best = pick.s;
+    // Nested: terms picked on the older half alone, scored on the newer half they never saw.
+    const blind = bestSubset(T, scoreOn([...pop].sort(byListed).slice(0, pop.length >> 1)), errs).cols, nested = scoreOn(pop)(blind).time;
     const tests = [{ term: 'age', brier: pick.base.brier, time: pick.base.time, kept: true }, ...pick.rows.map((r) => ({ term: r.term, brier: r.s.brier, time: r.s.time, kept: r.kept, ok: r.ok }))];
-    // Calibration: the held-out predictions in five equal bins against what the peers actually record.
+    // Calibration: held-out predictions by fifth against what the peers record.
     const byP = pop.map((r, i) => [best.cv[i], r.y]).sort((a, b) => a[0] - b[0]);
     const calib = [0, 1, 2, 3, 4].map((k) => {
       const b = byP.slice(Math.floor((k * byP.length) / 5), Math.floor(((k + 1) * byP.length) / 5));
       return { n: b.length, said: b.reduce((s, x) => s + x[0], 0) / b.length, saw: b.reduce((s, x) => s + x[1], 0) / b.length };
     });
     const d = design(cols), w = logistic(fitRate(pop).map((r) => ({ x: d(r), y: r.y })));
-    const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => logistic(fitRate(pop.map(() => pop[Math.floor(next() * pop.length)])).map((r) => ({ x: d(r), y: r.y }))));
+    const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => [logistic(fitRate(pop.map(() => pop[Math.floor(next() * pop.length)])).map((r) => ({ x: d(r), y: r.y }))), rate]);
     fitRate(pop);
-    const sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[j] - m) ** 2, 0) / (ws.length - 1)); });
+    const R0 = rate, sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[0][j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[0][j] - m) ** 2, 0) / (ws.length - 1)); });
     const late = quantile(pop.map((r) => r.f.age), 0.95);
-    const F = (f, c) => sigmoid(d({ f, c }).reduce((t, x, i) => t + x * w[i], 0));
-    const odds = (f, c) => {
-      const now = F(f, c), end = F({ ...f, age: Math.max(late, f.age) }, c);
+    const F = (f, c, W, rt) => { rate = rt; return sigmoid(dot(d({ f, c }), W)); };
+    // Each draw keeps its own weights and category rates: rank ranges carry the odds' uncertainty.
+    const odds = (f, c, W = w, rt = R0) => {
+      const now = F(f, c, W, rt), end = F({ ...f, age: Math.max(late, f.age) }, c, W, rt);
       return clamp((end - now) / (1 - now), MODEL.odds_floor, MODEL.odds_cap);
     };
-    const bins = [[0, 0.5], [0.5, 1], [1, 2], [2, 3], [3, 99]].map(([lo, hi]) => {
-      const b = pop.filter((r) => r.years >= lo && r.years < hi);
-      return { lo, hi, n: b.length, share: b.reduce((s, r) => s + r.y, 0) / b.length };
-    });
-    return { w, sd, cols, tests, odds, F, bins, calib, brier: best.brier, time: best.time, baseBrier, base, n: pop.length };
+    return { w, sd, cols, tests, clean: pick.clean, odds, draw: (b, f, c) => odds(f, c, ...ws[b]), calib, brier: best.brier, time: best.time, baseBrier, baseTime: best.base, nested, blind, n: pop.length };
   }
 
   /** Seeded generator (mulberry32), so Node and the browser draw the same resamples. */
@@ -228,13 +220,13 @@
     };
   }
 
-  /** Refit the kept value terms on resampled comps: coefficient spread and each row's P10-P90 rank. */
-  function bootstrap(comps, spec, scored) {
+  /** Refit value and odds on resamples: coefficient spread, each row's P10-P90 rank. */
+  function bootstrap(comps, spec, scored, odds) {
     const next = rng(MODEL.seed), ws = [], ranks = scored.map(() => []);
     for (let b = 0; b < MODEL.boot; b++) {
       const fit = fitValue(comps.map(() => comps[Math.floor(next() * comps.length)]), spec);
       ws.push(fit.w);
-      scored.map((s, i) => [s.p.tvl_usd * Math.exp(fit.price(s.f, s.p.category)) * s.launchOdds, i])
+      scored.map((s, i) => [s.p.tvl_usd * Math.exp(fit.price(s.f, s.p.category)) * odds.draw(b, s.f, s.p.category), i])
         .sort((a, c) => c[0] - a[0] || a[1] - c[1]).forEach(([, i], k) => ranks[i].push(k + 1));
     }
     const sd = ws[0].map((_, j) => {
@@ -258,7 +250,7 @@
   const cents = (x) => (x < 10 ? `$${x.toFixed(2)}` : usd(x));
   const own = (n) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 
-  // Plan wording is data (lib/playbook.json, via data.js); every number is model.
+  // Plan wording comes from the playbook; every number from here.
   let BOOK = null;
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]), nm = (c) => BOOK.names[c] ?? c;
 
@@ -277,9 +269,10 @@
     // 7-day growth counts here, not in the price: you split the drop with next week's pool.
     const pool = p.tvl_usd * (1 + clamp(p.change_7d ?? 0, -MODEL.growth_cap, MODEL.growth_cap) / 100);
     const drop = (v.implied * share * ticket) / (pool + ticket);
-    const minutes = 10 + 15 + 10 + 15 + (kind === 'rwa' ? 30 : 15) + (second ? 15 : 0) + weeks * 10 + weeks * 5 + 15 + 15 + 10;
+    // Minutes: setup to fund 50, enter, spread, 15 a week, exit and record 40.
+    const minutes = 90 + (kind === 'rwa' ? 30 : 15) + (second ? 15 : 0) + weeks * 15;
     const net = drop - gas - opp, hours = minutes / 60, perHour = net / hours;
-    // A week already past the stop line would end the plan on day one: never FARM until TVL steadies.
+    // A week past the stop line would end the plan on day one: no FARM until TVL steadies.
     const tripped = p.change_7d !== null && p.change_7d / 100 <= v.stop;
     const verdict = net <= 0 ? 'SKIP' : perHour < MODEL.farm_per_hour || tripped ? 'MARGINAL' : 'FARM';
     const reason = fill(BOOK.why[verdict === 'FARM' ? 'farm' : net > 0 && tripped ? 'stop' : net > 0 ? 'slow' : gas >= drop ? 'gas' : 'tbill'], { h: usd(MODEL.farm_per_hour) });
@@ -313,7 +306,7 @@
     BOOK = playbook;
     const asOf = snapshot.as_of, watch = new Set(snapshot.watchlist), all = [...snapshot.protocols].sort(bySlug);
     const dated = all.map((p) => ageDays(asOf, p.listed_at)).filter((a) => a !== null);
-    // Family (a same-brand token, or a parent on record) is flagged, not priced.
+    // Family: a same-brand token sets a row aside (flagged on the watchlist); a parent is flagged.
     const brands = new Map();
     for (const p of all.filter(recordsToken).sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || bySlug(a, b))) {
       const b = brandOf(p.name);
@@ -326,27 +319,26 @@
     const lo = Math.log(MODEL.ratio_clamp[0]), hi = Math.log(MODEL.ratio_clamp[1]);
     const comps = all.filter((p) => recordsToken(p) && p.mcap_usd > 0 && !setAsideReason(p)).map(withF)
       .map((c) => ({ ...c, z: clamp(Math.log(c.p.mcap_usd / c.p.tvl_usd), lo, hi) }));
-    const compsDated = comps.filter((c) => c.p.listed_at).sort((a, b) => (a.p.listed_at < b.p.listed_at ? -1 : a.p.listed_at > b.p.listed_at ? 1 : bySlug(a.p, b.p)));
+    const compsDated = comps.filter((c) => c.p.listed_at).sort(byListed);
     const value = selectValueModel(comps, compsDated);
     // Nested: terms chosen on the older half price the newer half.
     const hv = compsDated.length >> 1, nv = selectValueModel(compsDated.slice(0, hv), compsDated.slice(0, hv));
+    value.blind = Object.keys(nv.spec);
     value.nested = Math.exp(median(compsDated.slice(hv).map((c) => Math.abs(c.z - nv.fit.price(c.f, c.p.category)))));
     const pop = all.filter((p) => p.listed_at && !setAsideReason(p)).sort(bySlug).map(withF)
-      .map((r) => ({ ...r, c: r.p.category, y: recordsToken(r.p) ? 1 : 0, years: ageDays(asOf, r.p.listed_at) / 365.25 }));
+      .map((r) => ({ ...r, c: r.p.category, y: recordsToken(r.p) ? 1 : 0 }));
     const odds = oddsModel(pop);
 
-    const candidates = [], setAside = [];
+    const candidates = [], setAside = [], aside = (p, reason, radar) => setAside.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason, radar });
+    // Past the house rule: the brand's token trades, or the name holds a traded ticker (stHYPE).
+    const syms = new Set(all.map((p) => p.symbol)), held = (p) => p.name.split(' ').find((w) => /^[a-z]{1,3}[A-Z]/.test(w) && syms.has(w.replace(/^[a-z]+/, '')));
     for (const p of all) {
       if (recordsToken(p)) continue;
-      const reason = watch.has(p.slug) ? null : setAsideReason(p);
-      if (reason) setAside.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason });
+      const s = sibling(p), house = setAsideReason(p), own = s ? `Brand token trades: ${s.symbol ?? s.gecko_id} (${s.name})` : held(p) && `Receipt of a traded token: ${held(p)}`;
+      if (!watch.has(p.slug) && (house || own)) aside(p, house || own, !house);
       else candidates.push(p);
     }
-    // Stop rule and calendar from the snapshot: its weekly changes and its date.
-    const stop = clamp(quantile(candidates.map((p) => p.change_7d).filter((x) => x !== null), MODEL.stop_q) / 100, -0.5, -0.05);
-    const d0 = new Date(`${asOf}T00:00:00Z`);
-    d0.setUTCDate(d0.getUTCDate() + ((8 - d0.getUTCDay()) % 7 || 7));
-    const start = d0.toISOString().slice(0, 10);
+    const firsts = [];
     const scored = candidates.map((p) => {
       const f = features(p, ctx), age = ageDays(asOf, p.listed_at);
       const logMult = value.fit.price(f, p.category);
@@ -354,23 +346,33 @@
       const sib = sibling(p), family = sib ? { name: sib.name, symbol: sib.symbol ?? sib.gecko_id } : null;
       const launchOdds = r4(odds.odds(f, p.category));
       const implied = Math.max(1, Math.round(ifLaunch * launchOdds));
-      return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), stop, start, module: p.category === 'Chain' ? null : p.chains.find((c) => brandOf(c).length > 3 && brandOf(c) === brandOf(p.name)) ?? null };
-    }).sort((a, b) => b.implied - a.implied || bySlug(a.p, b.p));
-    const boot = bootstrap(comps, value.spec, scored);
+      return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), module: p.category === 'Chain' ? null : p.chains.find((c) => brandOf(c).length > 3 && brandOf(c) === brandOf(p.name)) ?? null };
+    }).sort((a, b) => b.implied - a.implied || bySlug(a.p, b.p)).filter((v) => {
+      // One launch per team: a brand's later listing on a shared chain is set aside.
+      const l = firsts.find((x) => brandOf(x.p.name).length > 2 && brandOf(x.p.name) === brandOf(v.p.name) && x.p.chains.some((c) => v.p.chains.includes(c)));
+      return !l || watch.has(v.p.slug) ? firsts.push(v) : aside(v.p, `Another listing of ${l.p.name}: one launch, ranked once`, true) && false;
+    });
+    // Stop rule and calendar from the snapshot.
+    const stop = clamp(quantile(scored.map((v) => v.p.change_7d).filter((x) => x !== null), MODEL.stop_q) / 100, -0.5, -0.05);
+    const d0 = new Date(`${asOf}T00:00:00Z`);
+    d0.setUTCDate(d0.getUTCDate() + ((8 - d0.getUTCDay()) % 7 || 7));
+    const start = d0.toISOString().slice(0, 10);
+    const boot = bootstrap(comps, value.spec, scored, odds);
     value.sd = boot.sd;
-    const band = (x) => value.q.map((q) => Math.max(1, Math.round(x * Math.exp(q))));
+    const band = (x) => { const [p10, p25, p75, p90] = value.q.map((q) => Math.max(1, Math.round(x * Math.exp(q)))); return { p10, p25, p75, p90 }; };
+    const c2 = (x) => Math.round(x * 100) / 100;
     const rows = scored.map((v, i) => {
-      const p = v.p, plan = farmPlan(p, v);
+      const p = v.p, plan = farmPlan(p, Object.assign(v, { stop, start }));
       return {
         rank: i + 1, rank_range: boot.range[i], slug: p.slug, name: p.name, category: p.category, chains: p.chains, tvl_usd: p.tvl_usd, change_7d: p.change_7d,
         listed_at: p.listed_at, age_days: v.age, on_watchlist: watch.has(p.slug), token_status: 'pre-token', launch_window: v.window,
         value_if_launch_usd: v.ifLaunch, launch_odds: v.launchOdds, implied_value_usd: v.implied,
-        band_usd: { p10: band(v.implied)[0], p25: band(v.implied)[1], p75: band(v.implied)[2], p90: band(v.implied)[3] },
+        band_usd: band(v.implied),
         model: {
           log_multiple: r4(v.logMult), family_token: v.family, parent_on_record: v.parent, chain_module: v.module,
           parts: [['base', r4(value.fit.w[0])], ...value.fit.cols.map((t, j) => [t, r4(value.fit.w[j + 1] * v.f[t])]), ...(value.spec.category ? [['category', r4(value.fit.effect[p.category] ?? 0)]] : [])],
         },
-        farm: { kind: plan.kind, ticket_usd: plan.ticket, drop_share: plan.share, weeks: plan.weeks, modelled_drop_usd: Math.round(plan.drop * 100) / 100, gas_usd: Math.round(plan.gas * 100) / 100, tbill_usd: Math.round(plan.opp * 100) / 100, net_usd: Math.round(plan.net * 100) / 100, hours: Math.round(plan.hours * 10) / 10, net_per_hour_usd: Math.round(plan.perHour * 100) / 100, verdict: plan.verdict, reason: plan.reason, break_even_ticket_usd: plan.breakEven, stop_pct: r4(stop * 100), start_date: start, end_date: plan.end },
+        farm: { kind: plan.kind, ticket_usd: plan.ticket, drop_share: plan.share, weeks: plan.weeks, modelled_drop_usd: c2(plan.drop), gas_usd: c2(plan.gas), tbill_usd: c2(plan.opp), net_usd: c2(plan.net), hours: Math.round(plan.hours * 10) / 10, net_per_hour_usd: c2(plan.perHour), verdict: plan.verdict, reason: plan.reason, break_even_ticket_usd: plan.breakEven, stop_pct: r4(stop * 100), start_date: start, end_date: plan.end },
         farm_steps: plan.steps.map(stepText),
       };
     });
@@ -378,13 +380,13 @@
     const compSet = new Set(comps.map((c) => c.p.slug));
     const trading = all.filter(recordsToken).map((p) => ({ slug: p.slug, name: p.name, symbol: p.symbol, category: p.category, tvl_usd: p.tvl_usd, mcap_usd: p.mcap_usd, comp: compSet.has(p.slug) }));
     return {
-      as_of: asOf, source: snapshot.source, floor_usd: snapshot.floor_usd, model: MODEL, median_age_days: ctx.medianAge, stop, start,
-      // Reprice any protocol record (the detail view's what-if rows): the same fit and odds, no refit.
+      as_of: asOf, source: snapshot.source, floor_usd: snapshot.floor_usd, model: MODEL, stop, start,
+      // Reprice an edited record for the what-if rows: same fit and odds, no refit.
       priceOf: (p) => { const f = features(p, ctx), ifLaunch = p.tvl_usd * Math.exp(value.fit.price(f, p.category)), o = odds.odds(f, p.category); return { odds: o, implied: ifLaunch * o }; },
       value, odds, comps, rows, trading, set_aside: setAside.sort((a, b) => b.tvl_usd - a.tvl_usd || bySlug(a, b)),
       ledger: { protocols: all.length, board: rows.length, comps: comps.length, priced_other: priced - comps.length, token_no_cap: all.filter(recordsToken).length - priced, set_aside: setAside.length },
     };
   }
 
-  return { MODEL, TERMS, buildRadar, farmPlan, stepText, launchWindow, gasPerTx };
+  return { MODEL, buildRadar, farmPlan, launchWindow };
 });

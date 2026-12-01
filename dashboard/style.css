@@ -23,6 +23,7 @@ h2 small{color:var(--mu);font-weight:500;font-size:.85rem}
 h3{font-size:.95rem;margin:1rem 0 .4rem}
 .lede{color:var(--i2);margin:0 0 .8rem;max-width:72rem}
 .lede b,.facts b,.plan p{color:var(--in)}
+.top5{display:none;padding-left:1.3rem}.top5 small{display:block;color:var(--mu)}
 .checks{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .9rem;font-size:.84rem}
 .checks span{padding:.15rem .6rem;border-radius:6px;background:var(--c2);color:var(--ac);font-weight:600}
 .checks .bad{background:var(--r2);color:var(--ro)}
@@ -133,6 +134,7 @@ td small em{color:var(--ro);font-style:normal}
 .meta{margin:0}
 .dhead,.grid2{grid-template-columns:minmax(0,1fr)}
 .big{text-align:left}
+.top5{display:block}
 .filters>label{width:100%}
 fieldset{flex-wrap:wrap}
 .tiles{grid-template-columns:repeat(2,1fr)}
