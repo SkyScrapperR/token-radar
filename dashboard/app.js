@@ -61,7 +61,7 @@
   };
   const COLS = [['rank', '#'], ['name', 'Protocol'], ['tvl', 'TVL'], ['d7', '7d'], ['age', 'No token for'], ['odds', 'Launch odds'], ['ifl', 'If it launches'], ['value', 'Implied value · P25–P75'], ['net', 'Verdict · net'], ['hour', 'Net / hour']];
   const tally = (key) => { const m = new Map(); for (const r of rows) for (const k of key(r)) m.set(k, (m.get(k) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); };
-  const CATS = tally((r) => [r.category || 'Uncategorised']), CHAINS = tally((r) => r.chains).slice(0, 40);
+  const CATS = tally((r) => [r.category || 'Uncategorized']), CHAINS = tally((r) => r.chains).slice(0, 40);
   const TIERS = { '': 'All', watch: 'Watchlist', early: 'Early', off: 'Off-list' };
   const tierOf = (r) => (r.on_watchlist ? 'watch' : r.tvl_usd < R.floor_usd ? 'early' : 'off');
 
@@ -133,7 +133,7 @@
   function results(f) {
     const needle = f.q.trim().toLowerCase(), [key] = SORTS[f.sort];
     const list = rows.filter((r) => (!needle || `${r.name} ${r.category} ${r.chains.join(' ')}`.toLowerCase().includes(needle)) &&
-      (!f.cat || (r.category || 'Uncategorised') === f.cat) && (!f.chain || r.chains.includes(f.chain)) &&
+      (!f.cat || (r.category || 'Uncategorized') === f.cat) && (!f.chain || r.chains.includes(f.chain)) &&
       (!f.tier || tierOf(r) === f.tier) && (!f.verdict || plans.get(r.slug).verdict === f.verdict))
       .sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * f.dir || a.rank - b.rank; });
     const top = rows[0].band_usd.p75;
@@ -142,7 +142,7 @@
       const p = plans.get(r.slug), b = r.band_usd, w = (x) => Math.min(100, (100 * Math.sqrt(x / top))).toFixed(1);
       return `<tr data-slug="${esc(r.slug)}"${p.verdict === 'FARM' ? ' class="f"' : ''}>
         <td class="c-rank">${r.rank}<small>${r.rank_range.join('–')}</small></td>
-        <td class="c-name"><a href="${pl(r.slug)}">${esc(r.name)}</a>${tier(r)}<small>${esc(r.category || 'Uncategorised')} · ${esc(r.chains[0] || '—')}${r.chains.length > 1 ? ` +${r.chains.length - 1}` : ''}${warns(r).slice(0, 1).map((w) => ` · <em>${w}</em>`).join('')}</small></td>
+        <td class="c-name"><a href="${pl(r.slug)}">${esc(r.name)}</a>${tier(r)}<small>${esc(r.category || 'Uncategorized')} · ${esc(r.chains[0] || '—')}${r.chains.length > 1 ? ` +${r.chains.length - 1}` : ''}${warns(r).slice(0, 1).map((w) => ` · <em>${w}</em>`).join('')}</small></td>
         <td class="num">${money(r.tvl_usd)}</td><td class="num ${trend(r.change_7d)}">${pct(r.change_7d)}</td><td class="num">${span(r.age_days)}</td>
         <td class="c-odds"><b>${share(r.launch_odds)}</b><span class="meter"><i style="width:${share(r.launch_odds)}"></i></span></td>
         <td class="num">${money(r.value_if_launch_usd)}</td>
@@ -209,7 +209,7 @@
     const prev = rows[r.rank - 2], next = rows[r.rank];
     main.innerHTML = `
       <nav class="crumbs"><a href="#/">← Board</a><span>${prev ? `<a href="${pl(prev.slug)}">‹ #${prev.rank} ${esc(prev.name)}</a>` : ''}${next ? `<a href="${pl(next.slug)}">#${next.rank} ${esc(next.name)} ›</a>` : ''}</span></nav>
-      <section class="dhead"><div><p class="sub">#${r.rank} of ${rows.length} by implied value (rank ${r.rank_range.join('–')} across ${md.boot} refits) · ${esc(r.category || 'Uncategorised')} · ${r.chains.map(esc).join(', ')}</p>
+      <section class="dhead"><div><p class="sub">#${r.rank} of ${rows.length} by implied value (rank ${r.rank_range.join('–')} across ${md.boot} refits) · ${esc(r.category || 'Uncategorized')} · ${r.chains.map(esc).join(', ')}</p>
         <h1>${esc(r.name)} ${flags(r)}</h1>
         <p class="facts"><span>TVL <b>${money(r.tvl_usd)}</b></span><span>7d <b class="${trend(r.change_7d)}">${pct(r.change_7d)}</b></span><span>Listed <b>${r.listed_at || 'no date'}</b></span><span>No token for <b>${span(r.age_days)}</b></span><span>Window <b>${r.launch_window}</b></span></p></div>
         <div class="big"><span>Implied value · estimate</span><b>${money(r.implied_value_usd)}</b><small>P25–P75 ${money(b.p25)} – ${money(b.p75)} · P10–P90 ${money(b.p10)} – ${money(b.p90)}<br>${share(val.cover50)} of newer tokens landed in P25–P75 when held out</small></div></section>

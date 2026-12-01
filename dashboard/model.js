@@ -298,7 +298,7 @@
     if (second) steps.push({ tag: 'Spread', do: fill(S.spread, { own: own(n), second: nm(second), k: p.chains.length }), cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
     steps.push(
       { tag: 'Cadence', do: `${words(play.weekly)} Mondays from ${v.start} to ${end} (${weeks} weeks, ${v.window.toLowerCase()} window).`, cost: weekTx ? `${cents(weekTx * g)} a week, ${cents(weeks * weekTx * g)} in all` : 'no gas', time: `10 min a week for ${weeks} weeks` },
-      { tag: 'Watch', do: fill(S.watch, { n, floor: short(p.tvl_usd * (1 + v.stop)), pct: Math.round(v.stop * 100), tvl: short(p.tvl_usd) }), cost: '$0', time: '5 min a week' },
+      { tag: 'Watch', do: fill(S.watch, { n, floor: short(p.tvl_usd * (1 + v.stop)), pct: (v.stop * 100).toFixed(1), tvl: short(p.tvl_usd) }), cost: '$0', time: '5 min a week' },
       { tag: 'Exit', do: fill(S.exit, { own: own(n), end }), cost: `${cents(3 * g)} gas`, time: '25 min' },
       { tag: 'Record', do: words(S.record), cost: '$0', time: '15 min in all' },
       { tag: 'Budget', do: fill(S.budget, { D, weeks, drop: cents(drop), pct: (share * 100).toFixed(1), gas: cents(gas), idle: earns ? S.earns : fill(S.forgo, { rate: MODEL.tbill * 100, opp: cents(opp) }), net: (net < 0 ? '-' : '') + cents(Math.abs(net)), hours: hours.toFixed(1), verdict, reason, pays: breakEven ? fill(S.pays, { t: usd(breakEven) }) : S.nopay }), cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
