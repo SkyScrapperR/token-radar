@@ -20,6 +20,7 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
 - **Launch odds:** the peers' record of recording a token, fitted on years listed; the other terms are chosen the same way, on the 5-fold and by-time Brier scores:
   - kept: size, category and 7-day growth (0.199 5-fold, 0.229 by time, against 0.250 for the base rate);
   - category enters as its token rate among the training rows only, shrunk toward the base rate, so no held-out test sees its own answer. Risk curators rarely tokenize, so their odds fall to about 40%;
+  - the category shrinkage (8, the value model's, not tuned) matters little: at 16 or 32 the odds also keep chain count and score slightly better by time (0.225, 0.224) with every verdict unchanged; at 2 or 4 category drops out and 9 of the top 10 stay;
   - 7-day growth carries a weight of −4.2 ± 1.5 log-odds: a pool growing fast this week is less likely to have a token yet;
   - a sibling token, a parent on record, or a name taken from the protocol's own chain (15 rows, such as a DEX named after its L1, whose rewards may come in that chain's token) is flagged, not priced;
   - a calibration table compares the held-out odds with what the peers record (by fifth: 12/14%, 33/39%, 52/50%, 68/66%, 85/81%).
