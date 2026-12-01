@@ -81,7 +81,7 @@
     S.ticket = q.get('ticket') === 'pool' ? 'pool' : md.tickets.includes(+q.get('ticket')) ? +q.get('ticket') : md.ticket;
     S.share = md.shares.includes(+q.get('share')) ? +q.get('share') : md.share;
     replan();
-    const f = readQ(q), t = val.tests, flat = val.flat, last = val.held;
+    const f = readQ(q), flat = val.flat, last = val.held;
     const counts = () => ['FARM', 'MARGINAL', 'SKIP'].map((v) => rows.filter((r) => plans.get(r.slug).verdict === v).length);
     const opt = (v, t2, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(t2)}</option>`;
     const parts = [['Ranked', L.board, 'c1'], ['Traded comps', L.comps, 'c2'], ['Other priced tokens', L.priced_other, 'c3'], ['Token, no market cap', L.token_no_cap, 'c4'], ['Set aside by rule', L.set_aside, 'c5']];
@@ -96,7 +96,7 @@
         <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}</dd><small>Brier 5-fold · by time, vs ${odd.baseBrier.toFixed(3)} base rate</small></div>
         <div><dt>Worth farming at ${tl(S.ticket)}?</dt><dd id="kfarm">${counts()[0]}</dd><small id="kmix">${counts()[1]} marginal · ${counts()[2]} skip</small></div>
       </dl>
-      <div class="ledger">${parts.map(([n, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
+      <div class="ledger">${parts.map(([, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
       <p class="legend">${parts.map(([n, k, c]) => `<span><i class="${c}"></i>${n} ${k}</span>`).join('')}<a href="#/method">How it is fitted →</a></p>
       <form class="filters" id="filters" onsubmit="return false">
         <label class="wide">Search<input type="search" name="q" value="${esc(f.q)}" placeholder="Protocol or chain"></label>

@@ -147,13 +147,16 @@ const board = {
   model: radar.model,
   ledger: radar.ledger,
   fit: {
-    value_terms: radar.value.tests.map((t: { term: string; loo: number; wf: number; kept: boolean }) => ({ term: t.term, loo_miss: +t.loo.toFixed(4), by_time_miss: +t.wf.toFixed(4), kept: t.kept })),
-    odds_terms: radar.odds.tests.map((t: { term: string; brier: number; time: number; kept: boolean }) => ({ term: t.term, brier_5fold: +t.brier.toFixed(4), brier_by_time: +t.time.toFixed(4), kept: t.kept })),
+    selection: 'every subset of the candidate terms is scored on two held-out errors; the kept set has the lowest mean among sets a random-noise control cannot improve on both. The first row is the baseline; each other row toggles one term on the kept set, and noise_beats_it marks a rejected term whose set the control improves on both.',
+    value_kept: { terms: radar.value.fit.cols, loo_miss: +radar.value.held.looMiss.toFixed(4), by_time_miss: +radar.value.held.wfMiss.toFixed(4) },
+    value_terms: radar.value.tests.map((t: { term: string; loo: number; wf: number; kept: boolean; ok?: boolean }) => ({ term: t.term, loo_miss: +t.loo.toFixed(4), by_time_miss: +t.wf.toFixed(4), kept: t.kept, noise_beats_it: !t.kept && t.ok === false })),
+    odds_kept: { terms: ['age', ...radar.odds.cols], brier_5fold: +radar.odds.brier.toFixed(4), brier_by_time: +radar.odds.time.toFixed(4) },
+    odds_terms: radar.odds.tests.map((t: { term: string; brier: number; time: number; kept: boolean; ok?: boolean }) => ({ term: t.term, brier_5fold: +t.brier.toFixed(4), brier_by_time: +t.time.toFixed(4), kept: t.kept, noise_beats_it: !t.kept && t.ok === false })),
     value_bootstrap_se: radar.value.sd.map((x: number) => +x.toFixed(4)),
     odds_base_brier: +radar.odds.baseBrier.toFixed(4),
     range_coverage_by_time: { p25_p75: +radar.value.cover50.toFixed(4), p10_p90: +radar.value.cover80.toFixed(4) },
   },
-  note: 'implied_value_usd = value_if_launch_usd x launch_odds, both fitted on this snapshot alone and kept term by term only if held-out tests improve; an estimate, not a price or a prediction that a token will launch. farm figures assume the stated ticket and drop share.',
+  note: 'implied_value_usd = value_if_launch_usd x launch_odds, both fitted on this snapshot alone, their terms chosen by held-out tests and a noise control; an estimate, not a price or a prediction that a token will launch. farm figures assume the stated ticket and drop share.',
   rows: radar.rows,
 };
 writeFileSync(join(out, 'board.json'), `${JSON.stringify(board)}\n`);
