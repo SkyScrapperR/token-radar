@@ -1,4 +1,4 @@
-/* Token Launch Radar: night palette, radar-teal signal, system fonts, no network. */
+/* Token Launch Radar: night palette, teal signal, system fonts, no network. */
 :root{--bg:#0d1215;--card:#141b1f;--sunk:#10171a;--line:#243037;--line2:#34424a;--ink:#eef3f2;--ink2:#c3cecd;--mute:#8d9ea1;--acc:#46c7b6;--acc2:#133a36;--up:#52c97e;--down:#f08a54;--amber:#f2c063;--amber2:#3a2d12;--rose:#f3a08c;--rose2:#3d1f1a;--blue:#8db8f5;--blue2:#172a45;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,Arial,sans-serif}

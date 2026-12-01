@@ -7,7 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /** Stated assumptions (not fitted): the page prints every one. */
+  /** Stated assumptions, not fitted; the page prints each. */
   const MODEL = {
     version: 'fitted-v6',
     ratio_clamp: [0.002, 50], // a comp's cap / TVL is clamped here
@@ -326,6 +326,9 @@
       .map((c) => ({ ...c, z: clamp(Math.log(c.p.mcap_usd / c.p.tvl_usd), lo, hi) }));
     const compsDated = comps.filter((c) => c.p.listed_at).sort((a, b) => (a.p.listed_at < b.p.listed_at ? -1 : a.p.listed_at > b.p.listed_at ? 1 : bySlug(a.p, b.p)));
     const value = selectValueModel(comps, compsDated);
+    // Nested: terms chosen on the older half price the newer half.
+    const hv = compsDated.length >> 1, nv = selectValueModel(compsDated.slice(0, hv), compsDated.slice(0, hv));
+    value.nested = Math.exp(median(compsDated.slice(hv).map((c) => Math.abs(c.z - nv.fit.price(c.f, c.p.category)))));
     const pop = all.filter((p) => p.listed_at && !setAsideReason(p)).sort(bySlug).map(withF)
       .map((r) => ({ ...r, c: r.p.category, y: recordsToken(r.p) ? 1 : 0, years: ageDays(asOf, r.p.listed_at) / 365.25 }));
     const odds = oddsModel(pop);
