@@ -273,7 +273,7 @@
           ${cn('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}
           ${table('mini', [`Toggled on the kept set, ${odd.brier.toFixed(4)} · ${odd.time.toFixed(4)}`, '5-fold Brier', 'By time', 'Kept'], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [t.term === 'age' ? 'years listed alone' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, t.brier.toFixed(4), t.time.toFixed(4), kc(t)])])}
           ${cn('oddsw', { boot: md.boot, w: ['age', ...odd.cols].map((t, i) => `${tn(t)} ${odd.w[i + 1].toFixed(2)} ±${odd.sd[i + 1].toFixed(2)}`).join(', ') })}
-          ${table('mini', ['Held-out odds, by fifth', 'Said', 'Recorded'], odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
+          ${table('mini', ['Held-out P(records a token), by fifth', 'Said', 'Recorded'], odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
           ${table('mini', ['Years listed', 'Protocols', 'Record a token'], odd.bins.map((b) => [b.hi > 50 ? `${b.lo}+` : `${b.lo}–${b.hi}`, b.n, share(b.share)]))}</section>
       </div>`;
   }
