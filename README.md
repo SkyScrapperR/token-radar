@@ -23,7 +23,8 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
   - a sibling token or a parent on record is flagged, not priced;
   - a calibration table compares the held-out odds with what the peers record.
 - **Farm verdict:** modelled drop = implied value × drop share × ticket ÷ (TVL + ticket), minus gas by chain and, for idle deposits, a 4% T-bill.
-  - At $5,000 and a 5% share: 51 FARM, 113 MARGINAL, 34 SKIP, each with its reason and the smallest ticket that pays.
+  - At $5,000 and a 5% share: 42 FARM, 122 MARGINAL, 34 SKIP, each with its reason and the smallest ticket that pays.
+  - Each plan has 10 or 11 tagged steps with cost and time, from a fresh wallet and a re-check that the protocol still records no token, to the exit, the tax ledger and the budget.
   - Plans are dated from the snapshot (weekly from 2026-11-16).
   - The stop rule is the board's own 5th-percentile weekly TVL change (−15.5%).
   - The plan wording lives in `lib/playbook.json`; every number comes from `dashboard/model.js`.

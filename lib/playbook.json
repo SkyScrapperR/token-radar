@@ -24,6 +24,10 @@
     "pay": { "tx": 2, "weekTx": 0, "idle": true, "enter": "Load {D} into a wallet that pays through {n} on {c} and send one $5 test payment to yourself.", "weekly": "Each week, route 3 small payments through {n} (fees are cents).", "fee": "plus network fees per payment" },
     "bridge": { "tx": 2, "weekTx": 1, "idle": true, "enter": "Bridge {D} of USDC through {n} from {c} to a second chain it supports, then back.", "weekly": "Once a week, move about $100 through {n} between two chains.", "fee": "plus the bridge fee" }
   },
+  "steps": {
+    "check": "Before any deposit, confirm on DefiLlama that {n} still records no token and that its TVL is still near {tvl}; if a token now shows, stop: the launch this plan farms has happened.",
+    "record": "Keep a ledger of every deposit, claim and withdrawal with its date, hash and dollar value; a drop is usually taxable at its value on the day it arrives."
+  },
   "copy": {
     "foot": "{source}. Every value, range, odds figure and farm budget is this model's estimate from one sealed snapshot: not a price, not a forecast that a token will launch, not financial advice. \"Records no token\" is DefiLlama's record, not proof that none exists.",
     "tokens": "Off the board: their launch has happened. The value curve is fitted on the {comps} marked \"comp\" (a market cap, and clear of the product rule).",

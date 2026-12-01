@@ -258,7 +258,7 @@
   function farmPlan(p, v, ticket = MODEL.ticket, share = MODEL.share) {
     const kind = BOOK.kinds[p.category] ?? 'vault', play = BOOK.plays[kind], coreTx = play.tx, weekTx = play.weekTx;
     const n = p.name, c = p.chains[0] ?? 'its main chain', g = gasPerTx(c), D = usd(ticket);
-    const words = (s) => fill(s, { n, own: own(n), c, D, gas: cents(gas * 1.25) });
+    const words = (s) => fill(s, { n, own: own(n), c, D, gas: cents(gas * 1.25), tvl: short(p.tvl_usd) });
     const weeks = WEEKS[v.window];
     const second = p.chains.slice(1).find((x) => gasPerTx(x) < 1) ?? null;
     const gas = (coreTx + weeks * weekTx + 3) * g + (second ? coreTx * gasPerTx(second) : 0) + 2;
@@ -266,7 +266,7 @@
     const earns = !play.idle;
     const opp = earns ? 0 : (ticket * MODEL.tbill * weeks * 7) / 365;
     const drop = (v.implied * share * ticket) / (p.tvl_usd + ticket);
-    const minutes = 10 + 15 + 15 + (kind === 'rwa' ? 30 : 15) + (second ? 15 : 0) + weeks * 10 + weeks * 5 + 15 + 10;
+    const minutes = 10 + 15 + 10 + 15 + (kind === 'rwa' ? 30 : 15) + (second ? 15 : 0) + weeks * 10 + weeks * 5 + 15 + 15 + 10;
     const net = drop - gas - opp, hours = minutes / 60, perHour = net / hours;
     const verdict = net <= 0 ? 'SKIP' : perHour < MODEL.farm_per_hour ? 'MARGINAL' : 'FARM';
     const reason = verdict === 'FARM' ? `clears ${usd(MODEL.farm_per_hour)} an hour` : verdict === 'MARGINAL' ? `pays, but under ${usd(MODEL.farm_per_hour)} an hour` : gas >= drop ? 'gas eats the drop' : 'the T-bill forgone beats the drop';
@@ -278,6 +278,7 @@
     const steps = [
       { tag: 'Setup', do: `Make a fresh ${chainClass(c) === 'sol' ? 'Solana' : chainClass(c) === 'btc' ? 'Bitcoin' : chainClass(c) === 'alt' ? c : 'EVM'} wallet used only for this farm and keep its seed offline.`, cost: '$0', time: '10 min' },
       { tag: 'Verify', do: `Open ${n} only from its DefiLlama listing, match its contract addresses against its docs and look for a points page.${why}`, cost: '$0', time: '15 min' },
+      { tag: 'Check', do: words(BOOK.steps.check), cost: '$0', time: '10 min' },
       { tag: 'Fund', do: words(BOOK.fund[chainClass(c)]), cost: `about $1 to $3 withdrawal fee`, time: '15 min' },
       { tag: 'Enter', do: `${words(play.enter)} Send a $100 test first.`, cost: `${cents(coreTx * g)} gas (${coreTx} tx); ${play.fee}`, time: kind === 'rwa' ? '1 to 3 days, then 30 min' : '15 min' },
     ];
@@ -286,6 +287,7 @@
       { tag: 'Cadence', do: `${words(play.weekly)} Mondays from ${v.start} to ${end} (${weeks} weeks, ${v.window.toLowerCase()} window).`, cost: weekTx ? `${cents(weekTx * g)} a week, ${cents(weeks * weekTx * g)} in all` : 'no gas', time: `10 min a week for ${weeks} weeks` },
       { tag: 'Watch', do: `Each Monday, leave if TVL prints below ${short(p.tvl_usd * (1 + v.stop))} (${Math.round(v.stop * 100)}% in a week from today's ${short(p.tvl_usd)}, worse than 95% of this board's weeks), if withdrawals pause, or once ${n} names a snapshot date.`, cost: '$0', time: '5 min a week' },
       { tag: 'Exit', do: `On ${end}, or when a claim opens: claim only on ${own(n)} own site and never pay to claim; withdraw, revoke the approvals and log every transaction hash.`, cost: `${cents(3 * g)} gas`, time: '25 min' },
+      { tag: 'Record', do: words(BOOK.steps.record), cost: '$0', time: '15 min in all' },
       { tag: 'Budget', do: `At ${D} for ${weeks} weeks: modelled drop ${cents(drop)} (${(share * 100).toFixed(1)}% of the implied value, pro rata to your slice of TVL, launch odds counted) minus gas ${cents(gas)}${earns ? ' (its own yield is taken to match a T-bill)' : ` and a ${MODEL.tbill * 100}% T-bill's ${cents(opp)}`} = ${net < 0 ? '-' : ''}${cents(Math.abs(net))} for ${hours.toFixed(1)} h of work: ${verdict}, ${reason}. ${breakEven ? `Pays from a ${usd(breakEven)} ticket.` : 'No ticket up to $100,000 pays at this share.'}`, cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
     );
     return { kind, chain: c, second, ticket, share, weeks, drop, gas, opp, net, hours, perHour, verdict, reason, breakEven, end, steps };
