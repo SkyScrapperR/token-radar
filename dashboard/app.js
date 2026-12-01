@@ -188,6 +188,7 @@
     let run = r.tvl_usd;
     const fall = [['TVL', '', money(run), `DefiLlama, ${R.as_of}`]];
     for (const [t, x] of m.parts) { run *= Math.exp(x); fall.push([`× ${TERM[t]}`, times(Math.exp(x)), money(run), t === 'base' ? `fitted intercept over ${L.comps} traded tokens` : t === 'size' ? `TVL ${money(r.tvl_usd)} against $100M` : t === 'age' ? `${span(r.age_days)} listed${r.age_days === null ? ' (median assumed)' : ''}` : t === 'chains' ? `${r.chains.length} chain${r.chains.length > 1 ? 's' : ''}` : '']); }
+    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)}: failed the held-out tests, so it sizes the farm pool instead`]);
     fall.push(['= Value if it launches', '', `<b>${money(r.value_if_launch_usd)}</b>`, 'what the fit says a token would trade at']);
     fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `peers' record by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);

@@ -194,7 +194,7 @@
       return { n: b.length, said: b.reduce((s, x) => s + x[0], 0) / b.length, saw: b.reduce((s, x) => s + x[1], 0) / b.length };
     });
     const d = design(cols), w = logistic(pop.map((r) => ({ x: d(r), y: r.y })));
-    // Bootstrap the kept odds terms as the value's are: refit on resampled peers, report each weight's spread.
+    // Bootstrap the kept odds weights, as for the value.
     const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => logistic(pop.map(() => pop[Math.floor(next() * pop.length)]).map((r) => ({ x: d(r), y: r.y }))));
     const sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[j] - m) ** 2, 0) / (ws.length - 1)); });
     const late = quantile(pop.map((r) => r.f.age), 0.95);
@@ -257,9 +257,8 @@
   let BOOK = null;
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 
-  /** Tagged, costed steps for a ticket and drop share; drop = implied x share x ticket / (TVL + ticket), net = drop - gas - T-bill forgone. */
+  /** Tagged, costed steps; net = drop - gas - T-bill forgone. */
   function farmPlan(p, v, size = MODEL.ticket, share = MODEL.share) {
-    // A pool-sized ticket buys the same slice of every pool; a fixed ticket buys a thinner slice of a big one.
     const ticket = size === 'pool' ? clamp(Math.round((p.tvl_usd * MODEL.pool_share) / 100) * 100, 1000, 50000) : size;
     const kind = BOOK.kinds[p.category] ?? 'vault', play = BOOK.plays[kind], coreTx = play.tx, weekTx = play.weekTx;
     const n = p.name, c = p.chains[0] ?? 'its main chain', g = gasPerTx(c), D = usd(ticket);
@@ -267,17 +266,19 @@
     const weeks = WEEKS[v.window];
     const second = p.chains.slice(1).find((x) => gasPerTx(x) < 1) ?? null;
     const gas = (coreTx + weeks * weekTx + 3) * g + (second ? coreTx * gasPerTx(second) : 0) + 2;
-    // A yield-bearing deposit is taken to match the T-bill; idle margin, bets, bridges and payments forgo it.
+    // A yield-bearing deposit matches the T-bill; idle ones forgo it.
     const earns = !play.idle;
     const opp = earns ? 0 : (ticket * MODEL.tbill * weeks * 7) / 365;
-    const drop = (v.implied * share * ticket) / (p.tvl_usd + ticket);
+    // 7-day growth counts here, not in the price: you split the drop with next week's pool.
+    const pool = p.tvl_usd * (1 + clamp(p.change_7d ?? 0, -MODEL.growth_cap, MODEL.growth_cap) / 100);
+    const drop = (v.implied * share * ticket) / (pool + ticket);
     const minutes = 10 + 15 + 10 + 15 + (kind === 'rwa' ? 30 : 15) + (second ? 15 : 0) + weeks * 10 + weeks * 5 + 15 + 15 + 10;
     const net = drop - gas - opp, hours = minutes / 60, perHour = net / hours;
     // A week already past the stop line would end the plan on day one: never FARM until TVL steadies.
     const tripped = p.change_7d !== null && p.change_7d / 100 <= v.stop;
     const verdict = net <= 0 ? 'SKIP' : perHour < MODEL.farm_per_hour || tripped ? 'MARGINAL' : 'FARM';
     const reason = verdict === 'FARM' ? `clears ${usd(MODEL.farm_per_hour)} an hour` : net > 0 && tripped ? 'pays, but this week already broke the stop rule' : verdict === 'MARGINAL' ? `pays, but under ${usd(MODEL.farm_per_hour)} an hour` : gas >= drop ? 'gas eats the drop' : 'the T-bill forgone beats the drop';
-    const netAt = (T) => (v.implied * share * T) / (p.tvl_usd + T) - gas - (earns ? 0 : (T * MODEL.tbill * weeks * 7) / 365);
+    const netAt = (T) => (v.implied * share * T) / (pool + T) - gas - (earns ? 0 : (T * MODEL.tbill * weeks * 7) / 365);
     const breakEven = [250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000].find((T) => netAt(T) > 0) ?? null;
     const day = (n) => new Date(Date.parse(`${v.start}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
     const end = day(weeks * 7);
