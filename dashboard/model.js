@@ -162,6 +162,7 @@
       for (let i = 0; i < k; i++) H[i][i] += 1e-6;
       const step = solve(H, g);
       w = w.map((x, i) => x + step[i]);
+      if (step.every((x) => Math.abs(x) < 1e-10)) break;
     }
     return w;
   }

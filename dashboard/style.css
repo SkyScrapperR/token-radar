@@ -1,4 +1,4 @@
-/* Token Launch Radar: one night palette with a radar-teal signal, system fonts, no network. */
+/* Token Launch Radar: night palette, radar-teal signal, system fonts, no network. */
 :root{--bg:#0d1215;--card:#141b1f;--sunk:#10171a;--line:#243037;--line2:#34424a;--ink:#eef3f2;--ink2:#c3cecd;--mute:#8d9ea1;--acc:#46c7b6;--acc2:#133a36;--up:#52c97e;--down:#f08a54;--amber:#f2c063;--amber2:#3a2d12;--rose:#f3a08c;--rose2:#3d1f1a;--blue:#8db8f5;--blue2:#172a45;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 ui-sans-serif,system-ui,"Segoe UI",Roboto,Arial,sans-serif}
@@ -8,7 +8,6 @@ a:hover{text-decoration:underline}
 dd,.num,td b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)}.down{color:var(--down)}
 main,.foot{max-width:1440px;margin:0 auto;padding:1.3rem 2rem}
-/* top bar and headings */
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.4rem;padding:.75rem 2rem;background:var(--card);border-bottom:1px solid var(--line)}
 .brand{font-weight:750;font-size:1.1rem;color:var(--ink);display:flex;gap:.55rem;align-items:center}
 .blip{width:13px;height:13px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px var(--acc2)}
@@ -23,7 +22,6 @@ h2 small{color:var(--mute);font-weight:500;font-size:.85rem}
 h3{font-size:.95rem;margin:1rem 0 .4rem}
 .lede{color:var(--ink2);margin:0 0 .8rem;max-width:72rem}
 .lede b,.facts b,.plan p{color:var(--ink)}
-/* integrity strip, KPIs, ledger */
 .checks{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .9rem;font-size:.84rem}
 .checks span{padding:.15rem .6rem;border-radius:6px;background:var(--acc2);color:var(--acc);font-weight:600}
 .checks .bad{background:var(--rose2);color:var(--rose)}
@@ -40,7 +38,6 @@ h3{font-size:.95rem;margin:1rem 0 .4rem}
 .legend span{display:flex;align-items:center;gap:.35rem}
 .legend i{width:10px;height:10px;border-radius:2px}
 .legend a{margin-left:auto;font-weight:600}
-/* filters */
 .filters{display:flex;flex-wrap:wrap;gap:.7rem .9rem;align-items:flex-end;margin-bottom:.8rem}
 .filters label,.filters legend{font-size:.78rem;color:var(--mute);font-weight:600}
 .filters>label{display:flex;flex-direction:column;gap:.25rem;width:8.5rem}
@@ -59,7 +56,6 @@ fieldset{border:0;padding:0;margin:0;display:flex}
 .count b{color:var(--ink);font-size:1.05rem}
 .best{margin:-.2rem 0 .5rem;font-size:.88rem;color:var(--ink2)}
 .count button{font:inherit;font-size:.8rem;font-weight:650;color:var(--acc);background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:0 .5rem;cursor:pointer}
-/* the board */
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 .board th{text-align:left;font-size:.76rem;color:var(--mute);font-weight:650;padding:.5rem;background:var(--sunk);border-bottom:1px solid var(--line2);white-space:nowrap}
@@ -88,7 +84,6 @@ td small{display:block;color:var(--mute);font-size:.78rem;white-space:nowrap}
 .farm{color:var(--bg);background:var(--up)}.marginal{color:var(--amber);background:var(--amber2)}.skip{color:var(--mute);background:var(--line)}
 .mini span{padding:.05rem .4rem;border-radius:5px}
 .empty{padding:2rem;text-align:center;color:var(--mute)}
-/* detail */
 .crumbs{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.4rem;font-weight:600;font-size:.92rem}
 .crumbs span{display:flex;gap:1.2rem}
 .dhead{display:grid;grid-template-columns:1fr auto;gap:1.5rem;align-items:end;margin-bottom:.8rem}
@@ -120,7 +115,6 @@ td small{display:block;color:var(--mute);font-size:.78rem;white-space:nowrap}
 .plan span{font-size:.8rem;color:var(--ink2);margin-right:1rem;display:inline-block;max-width:100%}
 .plan span b,.tag{color:var(--mute);text-transform:uppercase;font-size:.68rem;letter-spacing:.05em;margin-right:.3rem}
 .tag{color:var(--acc);padding-top:.2rem}
-/* charts */
 .scatter{width:100%;margin-top:.6rem;background:var(--sunk);border-radius:8px}
 .scatter line{stroke:var(--line)}
 .scatter text{fill:var(--mute);font-size:10px;text-anchor:middle}

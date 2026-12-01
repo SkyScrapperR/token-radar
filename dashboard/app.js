@@ -46,7 +46,7 @@
     [ordered, `ranks 1–${rows.length}, values never rise`],
     [onList === snap.watchlist.length, `watchlist ${onList}/${snap.watchlist.length}`],
     [ledgerSum === L.protocols, `ledger ${ledgerSum}/${L.protocols} protocols`],
-    [![...val.tests, ...odd.tests].some((t) => t.term === 'noise' && t.kept), `${L.comps} comps, ${val.tests.filter((t) => t.kept).length - 1}/${val.tests.length - 2} terms kept, noise rejected`],
+    [((n) => n.loo >= val.held.looMiss || n.wf >= val.held.wfMiss)(val.tests.at(-1)) && ((n) => n.brier >= odd.brier || n.time >= odd.time)(odd.tests.at(-1)), `${L.comps} comps, ${val.tests.filter((t) => t.kept).length - 1}/${val.tests.length - 2} terms kept, noise rejected`],
   ];
   const strip = () => `<p class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'} ${t}</span>`).join('')}</p>`;
 
