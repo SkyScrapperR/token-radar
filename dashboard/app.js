@@ -193,7 +193,7 @@
     fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
     const x = Math.log(r.tvl_usd);
-    const near = [...R.comps].sort((a, c) => Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 5);
+    const near = [...R.comps].sort((a, c) => (c.p.category === r.category) - (a.p.category === r.category) || Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 5);
     // What moves it: the same fit and odds re-run on an edited record, then the same farm budget.
     const shift = (d) => d && new Date(Date.parse(`${d}T00:00:00Z`) - 182 * 864e5).toISOString().slice(0, 10);
     const what = [['As it is', {}], ['TVL −30%', { tvl_usd: r.tvl_usd * 0.7 }], ['7-day growth +20 pts', { change_7d: (r.change_7d ?? 0) + 20 }], ['Six more months, no token', { listed_at: shift(r.listed_at) }], ['One more chain', { chains: [...r.chains, '+'] }]].map(([t, d]) => {
@@ -220,7 +220,7 @@
           <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...tks.map(money)], grid)}
           <h3>What moves it</h3>${table('mini', ['Re-run with', 'Odds', 'Implied', 'Verdict · net/h'], what)}
           <p class="note">${copy('drop', { hour: money(md.farm_per_hour), tbill: md.tbill * 100 })}</p></section>
-        <section class="card"><h2>Nearest traded comps by TVL</h2>${table('mini', ['Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL'], near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}${scatter(r)}</section>
+        <section class="card"><h2>Nearest traded comps <small>same category first, then TVL</small></h2>${table('mini', ['Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL'], near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}${scatter(r)}</section>
       </div></div>`;
     window.scrollTo(0, 0);
   }
