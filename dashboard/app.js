@@ -79,7 +79,7 @@
 
   function board(q) {
     tabs('');
-    S.ticket = md.tickets.includes(+q.get('ticket')) ? +q.get('ticket') : md.ticket;
+    S.ticket = q.get('ticket') === 'pool' ? 'pool' : md.tickets.includes(+q.get('ticket')) ? +q.get('ticket') : md.ticket;
     S.share = md.shares.includes(+q.get('share')) ? +q.get('share') : md.share;
     replan();
     const f = readQ(q), t = val.tests, flat = val.flat, last = val.held;
@@ -152,7 +152,7 @@
     const active = [f.q && `“${esc(f.q)}”`, f.cat, f.chain && `on ${f.chain}`, f.tier && TIERS[f.tier], f.verdict && `${f.verdict.toLowerCase()} at ${tl(S.ticket)}`].filter(Boolean);
     box.innerHTML = `<p class="count"><span><b>${list.length}</b> of ${rows.length}${active.length ? ` · ${active.join(' · ')}` : ''} · sorted by ${COLS.find((c) => c[0] === f.sort)[1].toLowerCase()} · ${money(list.reduce((s, r) => s + r.implied_value_usd, 0))} implied</span>
       <span>Plan at ${tl(S.ticket)}, ${S.share * 100}% drop share · <button type="button" data-x="csv">CSV</button> <button type="button" data-x="json">JSON</button>${active.length || f.sort !== 'rank' ? ' · <a href="#/">Reset</a>' : ''}</span></p>
-      <p class="best">Best farms now at ${tl(S.ticket)}: ${[...rows].sort((a, b) => plans.get(b.slug).perHour - plans.get(a.slug).perHour).slice(0, 4).map((r) => `<a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a> ${signed(plans.get(r.slug).perHour)}/h`).join(' · ')}</p>
+      ${book(1e5)}
       <div class="wrap"><table class="board"><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="10" class="empty">No protocol matches.</td></tr>'}</tbody></table></div>`;
     box.querySelectorAll('th button').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.sort;
@@ -173,7 +173,15 @@
   }
 
   // ---------------------------------------------------------------- detail
-  const TERM = { base: 'Base multiple at $100M TVL', size: 'Size curve', age: 'Years listed', chains: 'Chain reach', growth: '7-day growth', category: 'Category effect', noise: 'Control: random noise' };
+  const TERM = window.RADAR_PLAYBOOK.terms;
+  // A farm book: FARM verdicts by net per hour, each at its own ticket, until the budget is spent.
+  function book(B) {
+    let left = B;
+    const pick = rows.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].perHour - a[1].perHour).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);
+    if (!pick.length) return `<p class="best">No farm clears ${money(md.farm_per_hour)} an hour at ${tl(S.ticket)}.</p>`;
+    const net = pick.reduce((s, [, p]) => s + p.net, 0), h = pick.reduce((s, [, p]) => s + p.hours, 0);
+    return `<p class="best" title="${copy('book', { budget: money(B) })}">A ${money(B)} book at ${tl(S.ticket)}: ${pick.slice(0, 4).map(([r, p]) => `<a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a> ${money(p.ticket)}`).join(' · ')}${pick.length > 4 ? ` +${pick.length - 4} more` : ''} → <b class="up">${signed(net)}</b> net for ${h.toFixed(0)} h hands-on (${signed(net / h)}/h), ${money(B - left)} deployed</p>`;
+  }
   function detail(r) {
     tabs('');
     const p = plans.get(r.slug), b = r.band_usd, m = r.model;
@@ -210,7 +218,7 @@
           <dl class="tiles"><div><dt>Ticket</dt><dd>${money(p.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
           <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...md.tickets.map(money)], grid)}
           <h3>What moves it</h3>${table('mini', ['Re-run with', 'Odds', 'Implied', 'Verdict · net/h'], what)}
-          <p class="note">Drop = implied value × share × ticket ÷ (TVL + ticket). FARM needs a positive net and ${money(md.farm_per_hour)} an hour. A deposit that earns its own yield is taken to match a ${md.tbill * 100}% T-bill; idle margin, bets and bridges forgo it.</p></section>
+          <p class="note">${copy('drop', { hour: money(md.farm_per_hour), tbill: md.tbill * 100 })}</p></section>
         <section class="card"><h2>Nearest traded comps by TVL</h2>${table('mini', ['Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL'], near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}${scatter(r)}</section>
       </div></div>`;
     window.scrollTo(0, 0);

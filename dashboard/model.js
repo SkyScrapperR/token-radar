@@ -18,7 +18,7 @@
     odds_floor: 0.05, odds_cap: 0.95,
     boot: 200, seed: 20261114, // bootstrap refits and their fixed seed
     stop_q: 0.05, // the stop rule: a week worse than 95% of this board's weekly TVL changes
-    ticket: 'pool', tickets: [1000, 5000, 25000], // 'pool': 0.02% of the protocol's TVL, kept within $1,000-$50,000
+    ticket: 5000, tickets: [1000, 5000, 25000], // or 'pool': 0.02% of TVL, kept within $1,000-$50,000
     pool_share: 0.0002,
     share: 0.05, shares: [0.025, 0.05, 0.1], // part of the implied value assumed to go to depositors
     tbill: 0.04, // what the ticket would earn risk-free instead
@@ -253,8 +253,7 @@
   const cents = (x) => (x < 10 ? `$${x.toFixed(2)}` : usd(x));
   const own = (n) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 
-  // The plan's wording (one entry per kind of product, and a funding route per chain class) is data: main.ts
-  // reads lib/playbook.json and writes it into data.js beside the snapshot. The numbers below are all model.
+  // Plan wording is data (lib/playbook.json, via data.js); every number is model.
   let BOOK = null;
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 
@@ -274,8 +273,10 @@
     const drop = (v.implied * share * ticket) / (p.tvl_usd + ticket);
     const minutes = 10 + 15 + 10 + 15 + (kind === 'rwa' ? 30 : 15) + (second ? 15 : 0) + weeks * 10 + weeks * 5 + 15 + 15 + 10;
     const net = drop - gas - opp, hours = minutes / 60, perHour = net / hours;
-    const verdict = net <= 0 ? 'SKIP' : perHour < MODEL.farm_per_hour ? 'MARGINAL' : 'FARM';
-    const reason = verdict === 'FARM' ? `clears ${usd(MODEL.farm_per_hour)} an hour` : verdict === 'MARGINAL' ? `pays, but under ${usd(MODEL.farm_per_hour)} an hour` : gas >= drop ? 'gas eats the drop' : 'the T-bill forgone beats the drop';
+    // A week already past the stop line would end the plan on day one: never FARM until TVL steadies.
+    const tripped = p.change_7d !== null && p.change_7d / 100 <= v.stop;
+    const verdict = net <= 0 ? 'SKIP' : perHour < MODEL.farm_per_hour || tripped ? 'MARGINAL' : 'FARM';
+    const reason = verdict === 'FARM' ? `clears ${usd(MODEL.farm_per_hour)} an hour` : net > 0 && tripped ? 'pays, but this week already broke the stop rule' : verdict === 'MARGINAL' ? `pays, but under ${usd(MODEL.farm_per_hour)} an hour` : gas >= drop ? 'gas eats the drop' : 'the T-bill forgone beats the drop';
     const netAt = (T) => (v.implied * share * T) / (p.tvl_usd + T) - gas - (earns ? 0 : (T * MODEL.tbill * weeks * 7) / 365);
     const breakEven = [250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000].find((T) => netAt(T) > 0) ?? null;
     const day = (n) => new Date(Date.parse(`${v.start}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -306,9 +307,7 @@
     BOOK = playbook;
     const asOf = snapshot.as_of, watch = new Set(snapshot.watchlist), all = snapshot.protocols;
     const dated = all.map((p) => ageDays(asOf, p.listed_at)).filter((a) => a !== null);
-    // Family, flagged but not priced: a same-brand protocol records a token, or (above the floor, clear of every
-    // visible rule, yet off the watchlist) DefiLlama files it under a parent. DefiLlama tends to give such children
-    // the family's token, so "records a token" would not mean a new launch: the snapshot cannot price it either way.
+    // Family (a same-brand token, or a parent on record) is flagged, not priced: such children get the family's token.
     const brands = new Map();
     for (const p of all.filter(recordsToken).sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || bySlug(a, b))) {
       const b = brandOf(p.name);
