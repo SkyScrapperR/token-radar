@@ -202,7 +202,7 @@
     const R0 = rate, sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[0][j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[0][j] - m) ** 2, 0) / (ws.length - 1)); });
     const late = quantile(pop.map((r) => r.f.age), 0.95);
     const F = (f, c, W, rt) => { rate = rt; return sigmoid(dot(d({ f, c }), W)); };
-    // Each draw keeps its own weights and category rates: rank ranges carry the odds' uncertainty.
+    // Each draw keeps its own weights and category rates, so ranks carry the odds' uncertainty.
     const odds = (f, c, W = w, rt = R0) => {
       const now = F(f, c, W, rt), end = F({ ...f, age: Math.max(late, f.age) }, c, W, rt);
       return clamp((end - now) / (1 - now), MODEL.odds_floor, MODEL.odds_cap);
@@ -210,7 +210,7 @@
     return { w, sd, cols, tests, clean: pick.clean, odds, draw: (b, f, c) => odds(f, c, ...ws[b]), calib, brier: best.brier, time: best.time, baseBrier, baseTime: best.base, nested, blind, n: pop.length };
   }
 
-  /** Seeded generator (mulberry32), so Node and the browser draw the same resamples. */
+  /** Seeded generator (mulberry32): Node and the browser draw the same resamples. */
   function rng(seed) {
     return () => {
       seed = (seed + 0x6d2b79f5) | 0;
@@ -306,7 +306,7 @@
     BOOK = playbook;
     const asOf = snapshot.as_of, watch = new Set(snapshot.watchlist), all = [...snapshot.protocols].sort(bySlug);
     const dated = all.map((p) => ageDays(asOf, p.listed_at)).filter((a) => a !== null);
-    // Family: a same-brand token sets a row aside (flagged on the watchlist); a parent is flagged.
+    // Family: a same-brand token sets a row aside (watchlist: flagged); a parent is flagged.
     const brands = new Map();
     for (const p of all.filter(recordsToken).sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || bySlug(a, b))) {
       const b = brandOf(p.name);
@@ -330,7 +330,7 @@
     const odds = oddsModel(pop);
 
     const candidates = [], setAside = [], aside = (p, reason, radar) => setAside.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason, radar });
-    // Past the house rule: the brand's token trades, or the name holds a traded ticker (stHYPE).
+    // Past the house rule: the brand's token trades, or the name holds a traded ticker (stTICKER).
     const syms = new Set(all.map((p) => p.symbol)), held = (p) => p.name.split(' ').find((w) => /^[a-z]{1,3}[A-Z]/.test(w) && syms.has(w.replace(/^[a-z]+/, '')));
     for (const p of all) {
       if (recordsToken(p)) continue;

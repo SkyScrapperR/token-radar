@@ -37,7 +37,7 @@
   const TABS = [['', 'Board', rows.length], ['tokens', 'Token on record', R.trading.length], ['aside', 'Set aside', R.set_aside.length], ['method', 'Method', '']];
   const tabs = (on) => { byId('tabs').innerHTML = TABS.map(([k, t, n]) => `<a href="#/${k}" class="tab${k === on ? ' on' : ''}">${t} <span>${n}</span></a>`).join(''); };
   byId('meta').innerHTML = `DefiLlama snapshot <b>${R.as_of}</b> · model ${md.version}, refitted here`;
-  // Prose lives in the playbook (data.js); every figure is filled here.
+  // Prose comes from the playbook (data.js); figures are filled here.
   const copy = (k, o) => esc(window.RADAR_PLAYBOOK.copy[k].replace(/\{(\w+)\}/g, (_, x) => o[x]));
   const cn = (k, o) => `<p class="note">${copy(k, o)}</p>`;
   const { terms: TERM, how: HOW, heads: TH } = window.RADAR_PLAYBOOK, tn = (t) => TERM[t].toLowerCase(), tj = (a) => a.map(tn).join(', ');
@@ -96,7 +96,7 @@
         <div><dt>Ranked, no token yet</dt><dd>${rows.length}<small>${onList} watchlist · ${tc('early')} early · ${tc('off')} off-list</small></dd></div>
         <div><dt>Does the price hold on newer tokens?</dt><dd>${times(last.wfMiss)}<small>vs ${times(flat.wf)} for a flat cap/TVL multiple</small></dd></div>
         <div><dt>Is the printed range honest?</dt><dd>${share(val.cover50)} · ${share(val.cover80)}<small>newer tokens inside P25–P75 · P10–P90</small></dd></div>
-        <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}<small>Brier 5-fold · by time, vs ${odd.baseBrier.toFixed(3)} base rate</small></dd></div>
+        <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}<small>Brier 5-fold · by time; base ${odd.baseBrier.toFixed(3)} · ${odd.baseTime.toFixed(3)}</small></dd></div>
         <div id="kf">${kf()}</div>
       </dl>
       <div class="ledger">${parts.map(([, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
