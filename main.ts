@@ -138,8 +138,14 @@ const board = {
   as_of: radar.as_of,
   source: radar.source,
   model: radar.model,
-  counts: radar.counts,
-  note: 'implied_value_usd is a model estimate from the snapshot alone (TVL x traded-peer multiple x momentum x track record x family), not a price or a prediction that a token will launch.',
+  ledger: radar.ledger,
+  fit: {
+    value_terms: radar.value.tests.map((t: { term: string; loo: number; wf: number; kept: boolean }) => ({ term: t.term, loo_miss: +t.loo.toFixed(4), by_time_miss: +t.wf.toFixed(4), kept: t.kept })),
+    odds_terms: radar.odds.tests.map((t: { term: string; brier: number; kept: boolean }) => ({ term: t.term, brier: +t.brier.toFixed(4), kept: t.kept })),
+    odds_base_brier: +radar.odds.baseBrier.toFixed(4),
+    range_coverage_by_time: { p25_p75: +radar.value.cover50.toFixed(4), p10_p90: +radar.value.cover80.toFixed(4) },
+  },
+  note: 'implied_value_usd = value_if_launch_usd x launch_odds, both fitted on this snapshot alone and kept term by term only if held-out tests improve; an estimate, not a price or a prediction that a token will launch. farm figures assume the stated ticket and drop share.',
   rows: radar.rows,
 };
 writeFileSync(join(out, 'board.json'), `${JSON.stringify(board)}\n`);
@@ -167,8 +173,8 @@ const dossier = buildDossier(out, { text_max_bytes: 65_536, screenshots: { max: 
 writeFileSync(join(out, 'dossier.json'), dossier);
 if (Buffer.from(dossier).includes('[Cut at ')) process.stderr.write('token radar: warning: the dossier cut the page source; the judge reads only part of it\n');
 
-const c = radar.counts;
+const c = radar.ledger;
 process.stdout.write(
-  `token radar: ${c.protocols} protocols, ${c.board} pre-token rows ranked (${c.watchlist}/${c.watchlist} watchlist), ${c.trading} with a token set apart, ${c.set_aside} products set aside\n` +
+  `token radar: ${c.protocols} protocols, ${c.board} pre-token rows ranked (${snapshot.watchlist.length} watchlist), value fitted on ${c.comps} traded tokens, ${c.set_aside} products set aside\n` +
     `token radar: wrote board.json, data.js, dashboard/ (${pageFiles.length} files), screenshots/ (${shots.length}) and dossier.json (${dossier.length} bytes) to ${out}\n`,
 );

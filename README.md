@@ -4,20 +4,20 @@
 [![rank](https://make.fun/badge/token-radar-01/SkyScrapperR/token-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 [![reward](https://make.fun/badge/token-radar-01/SkyScrapperR/token-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
-A token launch radar for make.fun's [Build the best token launch radar](https://make.fun/bounty/token-radar-01) bounty. It reads the sealed DefiLlama snapshot, keeps every protocol that records no token and is not a wrapped, staked, bridged or exchange product (198 of 758, the 40-protocol watchlist included), ranks them by an implied launch value, and writes a costed farm plan for each one. The static dashboard rebuilds the same board in the browser and checks it against `board.json`.
+A token launch radar for make.fun's [Build the best token launch radar](https://make.fun/bounty/token-radar-01) bounty. From the sealed DefiLlama snapshot it ranks the 198 protocols that record no token and are not a wrapped, staked, bridged or exchange product (the 40-protocol watchlist included) by **implied value = value if it launches × launch odds**, shows a P25–P75 range for each, and checks whether farming it pays at a stated ticket. The static dashboard refits everything in the browser and compares it with `board.json`.
 
 ![Board](screenshots/1-board.png)
 
-## The model
+## The model (fitted on the snapshot, tested before it is kept)
 
-`implied value = TVL × peer multiple × momentum × track record × family`, all from the snapshot's own fields:
+- **Value if it launches:** log(market cap ÷ TVL), fitted by least squares on the 92 traded tokens that pass the product rule. Candidate terms are added one at a time and kept only if they lower the median miss both leaving each token out and pricing the newer half from the older.
+  - Kept: size (cap ∝ TVL^0.39), years listed and chain reach. Rejected: category effect and 7-day growth.
+  - Typical miss by time: ×2.05, against ×3.67 for a flat cap/TVL multiple.
+  - The P25–P75 and P10–P90 ranges come from the held-out misses; newer tokens landed inside them 57% and 74% of the time.
+- **Launch odds:** the peers' record of recording a token, fitted on years listed. Size, 7-day growth and chain count are kept because each lowers the 5-fold Brier score (0.203 against 0.250 for the base rate). Odds are halved when a sibling records a token or a parent is on record.
+- **Farm verdict:** modelled drop = implied value × drop share × ticket ÷ (TVL + ticket), minus gas by chain and, for idle deposits, a 4% T-bill. At $5,000 and a 5% share: 42 FARM, 116 MARGINAL, 40 SKIP. Each protocol gets a tagged, costed plan of 8 or 9 steps.
 
-- **Peer multiple**: market cap ÷ TVL of the 119 protocols whose token has a market cap on record, by category, shrunk toward the market-wide median (0.246×).
-- **Momentum**: 1 + 0.75 × the 7-day TVL change, capped at ±20%.
-- **Track record**: 0.70 on day 0 rising to 1.00 after two years listed with no token.
-- **Family**: 0.5 when a same-brand protocol records a token, or when DefiLlama files the protocol under a parent.
-
-Implied values and farm costs are estimates, not prices or a forecast that any token will launch. The method view in the dashboard prints every category multiple.
+Every figure is an estimate from one snapshot, not a price or a forecast that a token will launch.
 
 ## Run it
 
@@ -25,13 +25,13 @@ Implied values and farm costs are estimates, not prices or a forecast that any t
 node main.ts --input path/to/snapshot.json --output out
 ```
 
-Node 22.18 or later, no install. Open `out/dashboard/index.html` in a browser; it works with no network.
+Node 22.18 or later, no install. Open `out/dashboard/index.html`; it works with no network.
 
 | Path | What it is |
 | --- | --- |
-| `main.ts` | Grader entrypoint: snapshot in, `board.json`, `data.js`, dashboard, screenshots and `dossier.json` out |
-| `dashboard/model.js` | The value model and farm planner, shared by `main.ts` and the page |
-| `dashboard/app.js`, `app.css`, `index.html` | The board, detail, token-on-record, set-aside and method views |
+| `main.ts` | Grader entrypoint: snapshot in, `board.json`, `data.js`, dashboard, screenshots and `dossier.json` out, after checking every gate rule |
+| `dashboard/model.js` | The fits, the odds and the farm planner, shared by `main.ts` and the page |
+| `dashboard/app.js`, `style.css`, `index.html` | The board, detail, token-on-record, set-aside and method views |
 | `vendor/makefun-board.ts` | make.fun's dossier library, unmodified |
 
 ---
