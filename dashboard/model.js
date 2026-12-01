@@ -1,4 +1,4 @@
-// Token Launch Radar v2: the value model, the launch odds and the farm economics, in one plain script.
+// Token Launch Radar: the value model, the launch odds and the farm economics, in one plain script.
 // main.ts requires it to write board.json; index.html loads it and refits everything in the browser from
 // the same sealed snapshot, so the page, the detail view and board.json are one computation.
 // No protocol is scored by name: every coefficient is fitted on the snapshot's own traded tokens.
@@ -308,7 +308,7 @@
     BOOK = playbook;
     const asOf = snapshot.as_of, watch = new Set(snapshot.watchlist), all = snapshot.protocols;
     const dated = all.map((p) => ageDays(asOf, p.listed_at)).filter((a) => a !== null);
-    // Family (a same-brand token, or a parent on record) is flagged, not priced: such children get the family's token.
+    // Family (a same-brand token, or a parent on record) is flagged, not priced: a child may share the family's token.
     const brands = new Map();
     for (const p of all.filter(recordsToken).sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || bySlug(a, b))) {
       const b = brandOf(p.name);

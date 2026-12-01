@@ -26,7 +26,7 @@
   const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`;
   const verdictChip = (v) => chip(v, v.toLowerCase());
   const flags = (r) => (r.on_watchlist ? chip('Watchlist', 'watch') : r.tvl_usd < R.floor_usd ? chip('Early', 'early') : '') +
-    (r.model.family_token ? chip(`Sibling ${esc(r.model.family_token.symbol)}`, 'warn') : '') + (r.model.parent_on_record ? chip('Parent token', 'warn') : '');
+    (r.model.family_token ? chip(`Sibling ${esc(r.model.family_token.symbol)}`, 'warn') : '') + (r.model.parent_on_record ? chip('Has parent', 'warn') : '');
   const vOf = (r) => ({ implied: r.implied_value_usd, window: r.launch_window, family: r.model.family_token, parent: r.model.parent_on_record, stop: R.stop, start: R.start });
 
   // state and shell
@@ -152,7 +152,7 @@
     const active = [f.q && `“${esc(f.q)}”`, f.cat, f.chain && `on ${f.chain}`, f.tier && TIERS[f.tier], f.verdict && `${f.verdict.toLowerCase()} at ${tl(S.ticket)}`].filter(Boolean);
     box.innerHTML = `<p class="count"><span><b>${list.length}</b> of ${rows.length}${active.length ? ` · ${active.join(' · ')}` : ''} · sorted by ${COLS.find((c) => c[0] === f.sort)[1].toLowerCase()} · ${money(list.reduce((s, r) => s + r.implied_value_usd, 0))} implied</span>
       <span>Plan at ${tl(S.ticket)}, ${S.share * 100}% drop share · <button type="button" data-x="csv">CSV</button> <button type="button" data-x="json">JSON</button>${active.length || f.sort !== 'rank' ? ' · <a href="#/">Reset</a>' : ''}</span></p>
-      ${book(1e5)}
+      ${book(1e5, list)}
       <div class="wrap"><table class="board"><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="10" class="empty">No protocol matches.</td></tr>'}</tbody></table></div>`;
     box.querySelectorAll('th button').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.sort;
@@ -174,11 +174,11 @@
 
   // detail
   const TERM = window.RADAR_PLAYBOOK.terms, HOW = window.RADAR_PLAYBOOK.how;
-  // A farm book: FARM verdicts by net per dollar, each at its own ticket, until the budget is spent.
-  function book(B) {
+  // A farm book from the rows on screen: FARM verdicts by net per dollar, each at its own ticket, until the budget is spent.
+  function book(B, from) {
     let left = B;
-    const pick = rows.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].net / b[1].ticket - a[1].net / a[1].ticket).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);
-    if (!pick.length) return `<p class="best">No farm clears ${money(md.farm_per_hour)} an hour at ${tl(S.ticket)}.</p>`;
+    const pick = from.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].net / b[1].ticket - a[1].net / a[1].ticket).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);
+    if (!pick.length) return `<p class="best">No FARM verdict among these rows at ${tl(S.ticket)}.</p>`;
     const net = pick.reduce((s, [, p]) => s + p.net, 0), h = pick.reduce((s, [, p]) => s + p.hours, 0);
     return `<p class="best" title="${copy('book', { budget: money(B) })}">A ${money(B)} book at ${tl(S.ticket)}: ${pick.slice(0, 4).map(([r, p]) => `<a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a> ${money(p.ticket)}`).join(' · ')}${pick.length > 4 ? ` +${pick.length - 4} more` : ''} → <b class="up">${signed(net)}</b> net for ${h.toFixed(0)} h hands-on (${signed(net / h)}/h), ${money(B - left)} deployed</p>`;
   }
@@ -238,7 +238,7 @@
       <div class="wrap">${table('board plain', ['Record', 'Category', 'TVL', 'Why'], R.set_aside.map((s) => [esc(s.name), esc(s.category || '—'), money(s.tvl_usd), esc(s.reason)]))}</div>`;
   }
   function scatter(me) {
-    const W = 560, H = me ? 230 : 300, xs = R.comps.map((c) => Math.log10(c.p.tvl_usd)), ys = R.comps.map((c) => Math.log10(c.p.mcap_usd));
+    const W = 560, H = me ? 230 : 250, xs = R.comps.map((c) => Math.log10(c.p.tvl_usd)), ys = R.comps.map((c) => Math.log10(c.p.mcap_usd));
     const [x0, x1, y0, y1] = [Math.min(...xs) - 0.1, Math.max(...xs) + 0.1, Math.min(...ys) - 0.2, Math.max(...ys) + 0.2];
     const px = (v) => (40 + ((v - x0) / (x1 - x0)) * (W - 50)).toFixed(1), py = (v) => (H - 30 - ((v - y0) / (y1 - y0)) * (H - 40)).toFixed(1);
     const mean = (t) => R.comps.reduce((s, c) => s + c.f[t], 0) / R.comps.length;
@@ -257,20 +257,21 @@
     const w = val.fit.w, slope = 1 + (val.fit.cols.includes('size') ? w[1 + val.fit.cols.indexOf('size')] : 0);
     main.innerHTML = `<section class="head"><h1>Method: fitted on the snapshot, tested before it is believed</h1>
       <p class="lede">${copy('method', {})}</p></section>
-      <div class="grid2">
+      <div class="grid2"><div>
         <section class="card"><h2>Value if it launches</h2>
           <p class="note">${copy('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}</p>
           ${table('mini', ['Term, added in order', 'Leave-one-out', 'By time', ''], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `+ ${TERM[t.term].toLowerCase()}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')]))}
           <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${TERM[c].toLowerCase()} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${TERM[c].toLowerCase()} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. A dollar in a big pool buys a thinner slice of a token. Ranges: P25–P75 and P10–P90 of the leave-one-out misses; newer tokens landed inside ${share(val.cover50)} and ${share(val.cover80)} of the time.</p>
           ${scatter()}</section>
+        <section class="card"><h2>Farm economics</h2>
+          ${table('mini', [`Verdicts at a ${md.share * 100}% share`, 'FARM', 'MARGINAL', 'SKIP'], ['pool', ...md.tickets].map((t) => { const c = { FARM: 0, MARGINAL: 0, SKIP: 0 }; for (const r of rows) c[M.farmPlan(r, vOf(r), t, md.share).verdict]++; return [tl(t), c.FARM, c.MARGINAL, c.SKIP]; }))}
+          <p class="note">${copy('farm', { shares: md.shares.map((s) => `${s * 100}%`).join(', '), tbill: md.tbill * 100, hour: money(md.farm_per_hour) })}</p></section></div>
         <section class="card"><h2>Launch odds</h2>
           <p class="note">${copy('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}</p>
           ${table('mini', ['Term, added in order', '5-fold Brier', 'By time', ''], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [`+ ${TERM[t.term].toLowerCase()}`, t.brier.toFixed(4), t.time.toFixed(4), t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')])])}
           <p class="note">Kept log-odds weights, bootstrap s.e. over ${md.boot} refits: ${['age', ...odd.cols].map((t, i) => `${TERM[t].toLowerCase()} ${odd.w[i + 1].toFixed(2)} ±${odd.sd[i + 1].toFixed(2)}`).join(', ')}.</p>
           ${table('mini', ['Held-out odds, by fifth', 'Said', 'Recorded'], odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
-          ${table('mini', ['Years listed', 'Protocols', 'Record a token'], odd.bins.map((b) => [b.hi > 50 ? `${b.lo}+` : `${b.lo}–${b.hi}`, b.n, share(b.share)]))}
-          <h2>Farm economics</h2>
-          <p class="note">${copy('farm', { shares: md.shares.map((s) => `${s * 100}%`).join(', '), tbill: md.tbill * 100, hour: money(md.farm_per_hour) })}</p></section>
+          ${table('mini', ['Years listed', 'Protocols', 'Record a token'], odd.bins.map((b) => [b.hi > 50 ? `${b.lo}+` : `${b.lo}–${b.hi}`, b.n, share(b.share)]))}</section>
       </div>`;
   }
 
