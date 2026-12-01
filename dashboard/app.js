@@ -20,7 +20,7 @@
   const pct = (x) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(1)}%`);
   const trend = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
   const share = (x) => `${Math.round(x * 100)}%`;
-  const times = (x) => `×${x < 10 ? x.toFixed(2) : x.toFixed(1)}`;
+  const times = (x) => `×${x < 1 ? x.toPrecision(2) : x < 10 ? x.toFixed(2) : x.toFixed(1)}`;
   const span = (d) => (d === null ? 'undated' : d < 60 ? `${d} d` : d < 730 ? `${Math.round(d / 30.44)} mo` : `${(d / 365.25).toFixed(1)} y`);
   const table = (cls, head, body) => `<table class="${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`;
@@ -39,7 +39,7 @@
   const TABS = [['', 'Board', rows.length], ['tokens', 'Token on record', R.trading.length], ['aside', 'Set aside', R.set_aside.length], ['method', 'Method', '']];
   const tabs = (on) => { byId('tabs').innerHTML = TABS.map(([k, t, n]) => `<a href="#/${k}" class="tab${k === on ? ' on' : ''}">${t} <span>${n}</span></a>`).join(''); };
   byId('meta').innerHTML = `DefiLlama snapshot <b>${R.as_of}</b> · model ${md.version}, refitted here`;
-  // Fixed prose lives in the playbook (data.js); every figure in it is filled from here.
+  // Prose lives in the playbook (data.js); every figure in it is filled here.
   const copy = (k, o) => esc(window.RADAR_PLAYBOOK.copy[k].replace(/\{(\w+)\}/g, (_, x) => o[x]));
   const cn = (k, o) => `<p class="note">${copy(k, o)}</p>`;
   byId('foot').innerHTML = copy('foot', { source: R.source });
@@ -161,7 +161,7 @@
       f.dir = f.sort === k ? -f.dir : SORTS[k][1]; f.sort = k; writeQ(f); results(f);
     }));
     box.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => {
-      // Export exactly the rows on screen, from memory: a local file, no network.
+      // Export the rows on screen from memory: no network.
       const out = list.map((r) => { const p = plans.get(r.slug); return { rank: r.rank, slug: r.slug, name: r.name, tvl_usd: r.tvl_usd, launch_odds: r.launch_odds, value_if_launch_usd: r.value_if_launch_usd, implied_value_usd: r.implied_value_usd, verdict: p.verdict, ticket_usd: p.ticket, net_usd: +p.net.toFixed(2) }; });
       if (!out.length) return;
       const csv = b.dataset.x === 'csv';
@@ -177,7 +177,7 @@
   // detail
   const TERM = window.RADAR_PLAYBOOK.terms, HOW = window.RADAR_PLAYBOOK.how, tn = (t) => TERM[t].toLowerCase();
   const kc = (t) => (t.kept ? chip('kept', 'farm') : t.ok ? chip('not kept', 'skip') : chip('noise beats it', 'warn'));
-  // A farm book from the rows on screen: FARM by net per dollar, each at its own ticket, until the budget is spent.
+  // A farm book from the rows on screen: FARM by net per dollar until the budget is spent.
   function book(B, from) {
     let left = B;
     const pick = from.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].net / b[1].ticket - a[1].net / a[1].ticket).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);

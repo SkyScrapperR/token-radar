@@ -21,7 +21,7 @@
     "chain": { "tx": 2, "weekTx": 3, "idle": true, "enter": "Bridge {D} of USDC to {n} ({c} on DefiLlama) through its official bridge and keep a little of its gas token.", "weekly": "Each week, use 3 different apps on {n}: a swap, a lending deposit and a liquidity add.", "fee": "plus the bridge fee" },
     "stake": { "tx": 2, "weekTx": 1, "idle": false, "enter": "Stake {D} of an asset {n} accepts on {c} with the operator that has the longest record and a low commission.", "weekly": "Once a week, claim rewards on {n} and check your operator was not slashed or paused.", "fee": "unbonding can take days" },
     "cover": { "tx": 2, "weekTx": 1, "idle": false, "enter": "Deposit {D} of USDC into {own} cover pool on {c} after reading which events it pays claims on.", "weekly": "Once a week, check {own} open claims and collect premiums.", "fee": "pooled capital can pay claims" },
-    "pay": { "tx": 2, "weekTx": 0, "idle": true, "enter": "Load {D} into a wallet that pays through {n} on {c} and send one $5 test payment to yourself.", "weekly": "Each week, route 3 small payments through {n} (fees are cents).", "fee": "plus network fees per payment" },
+    "pay": { "tx": 2, "weekTx": 0, "idle": true, "enter": "Load {D} into a wallet that pays through {n} on {c}.", "weekly": "Each week, route 3 small payments through {n} (fees are cents).", "fee": "plus network fees per payment" },
     "bridge": { "tx": 2, "weekTx": 1, "idle": true, "enter": "Bridge {D} of USDC through {n} from {c} to a second chain it supports, then back.", "weekly": "Once a week, move about $100 through {n} between two chains.", "fee": "plus the bridge fee" }
   },
   "why": { "farm": "clears {h} an hour", "stop": "pays, but this week already broke the stop rule", "slow": "pays, but under {h} an hour", "gas": "gas eats the drop", "tbill": "the T-bill forgone beats the drop" },
@@ -60,11 +60,12 @@
     "odds": "Logistic fit of \"records a token\" on years listed for the {n} dated protocols that pass the product rule; every subset of size, category, 7-day growth and chain count is scored 5-fold and by time (older half predicting newer), and the kept set has the lowest mean of the two among sets a random control cannot improve on both. Category enters as its token rate among the training rows only, shrunk toward the base rate, so no test sees its own answer. A random control lowers the 5-fold score too, so one test alone would keep noise. As a launch curve F(age), a tokenless protocol's odds of ever launching are (F(late) − F(now)) ÷ (1 − F(now)), clamped {floor}–{cap}. A sibling token, a parent or an app named after its chain is flagged, not priced: such a child may share the family's or the chain's token, which would not be a new launch.",
     "farm": "Drop = implied value × drop share ({shares}) × ticket ÷ (pool + ticket); the pool is TVL carried one more week at its 7-day pace (within ±30%), so a fast-growing pool dilutes your slice. 7-day growth counts here and in the odds; as a price term it failed the held-out tests. The default ticket is pool-sized, 0.02% of TVL within $5,000–$50,000, so a big pool is farmed with a slice that matters; fixed tickets are a click away. Costs: gas by chain ($3 Ethereum, $2 Bitcoin, $1 Tron, cents elsewhere) and, for deposits that sit idle (margin, bets, bridges, payments, CDP collateral), the {tbill}% T-bill they forgo over the hold (13, 9 or 6 weeks for fresh, maturing and overdue); yield-bearing deposits are taken to match it. FARM: net above zero, {hour} an hour and a last week inside the stop rule; MARGINAL: net above zero; SKIP: fees eat the drop. Check it yourself: main.ts and this page call the same buildRadar, and the strip on the board compares every row with board.json."
   },
+  "names": { "Binance": "BNB Chain", "Op_Bnb": "opBNB", "Ripple": "XRP Ledger", "Klaytn": "Kaia", "xDai": "Gnosis" },
   "fund": {
     "eth": "Withdraw {D} of USDC to Ethereum from an exchange and keep about {gas} of ETH for gas; mainnet transactions cost dollars, so batch them.",
-    "evm": "Withdraw USDC straight to {c} if your exchange lists that network; otherwise bridge from Ethereum or Arbitrum with {c}'s official bridge. Keep about {gas} of gas token.",
-    "sol": "Withdraw USDC on Solana from an exchange and keep 0.05 SOL for fees.",
-    "btc": "Withdraw BTC to a self-custody wallet; each on-chain transaction costs about $2, so plan the moves.",
-    "alt": "Get {c}'s native token from an exchange that lists the network (or the bridge the protocol's docs name) and keep a little for fees."
+    "evm": "Withdraw {D} of USDC straight to {c} if your exchange lists that network; otherwise bridge it from Ethereum or Arbitrum with {c}'s official bridge. Keep about {gas} of gas token.",
+    "sol": "Withdraw {D} of USDC on Solana from an exchange and keep 0.05 SOL for fees.",
+    "btc": "Withdraw {D} of BTC to a self-custody wallet; each on-chain transaction costs about $2, so plan the moves.",
+    "alt": "Bring {D} onto {c}: buy its native token on an exchange that lists the network, or bridge stablecoins in as the protocol's docs say, and keep a little for fees."
   }
 }

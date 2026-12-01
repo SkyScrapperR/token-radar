@@ -244,7 +244,7 @@
     return { sd, range: ranks.map((r) => [Math.round(quantile(r, 0.1)), Math.round(quantile(r, 0.9))]) };
   }
 
-  // Chains needing their own wallet are listed in the playbook; others count as EVM.
+  // Non-EVM chains are listed in the playbook; others count as EVM.
   const chainClass = (c) => (c === 'Ethereum' ? 'eth' : c === 'Bitcoin' ? 'btc' : c === 'Solana' ? 'sol' : BOOK.non_evm.includes(c) ? 'alt' : 'evm');
   const GAS = { eth: 3, btc: 2, sol: 0.01, evm: 0.05, alt: 0.05 };
   const gasPerTx = (c) => (c === 'Tron' ? 1 : GAS[chainClass(c)]);
@@ -260,14 +260,14 @@
 
   // Plan wording is data (lib/playbook.json, via data.js); every number is model.
   let BOOK = null;
-  const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+  const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]), nm = (c) => BOOK.names[c] ?? c;
 
   /** Tagged, costed steps; net = drop - gas - T-bill forgone. */
   function farmPlan(p, v, size = MODEL.ticket, share = MODEL.share) {
     const ticket = size === 'pool' ? clamp(Math.round((p.tvl_usd * MODEL.pool_share) / 100) * 100, 5000, 50000) : size;
     const kind = BOOK.kinds[p.category] ?? 'vault', play = BOOK.plays[kind], coreTx = play.tx, weekTx = play.weekTx;
     const n = p.name, c = p.chains[0] ?? 'its main chain', g = gasPerTx(c), D = usd(ticket);
-    const words = (s) => fill(s, { n, own: own(n), c, D, gas: cents(gas * 1.25), tvl: short(p.tvl_usd) });
+    const words = (s) => fill(s, { n, own: own(n), c: nm(c), D, gas: cents(gas * 1.25), tvl: short(p.tvl_usd) });
     const weeks = WEEKS[v.window];
     const second = p.chains.slice(1).find((x) => gasPerTx(x) < 1) ?? null;
     const gas = (coreTx + weeks * weekTx + 3) * g + (second ? coreTx * gasPerTx(second) : 0) + 2;
@@ -289,13 +289,13 @@
     const end = day(weeks * 7);
     const S = BOOK.steps, why = v.family ? fill(S.family, { fam: v.family.name, sym: v.family.symbol }) : v.parent ? words(S.parent) : v.module ? fill(S.module, { n, c: v.module }) : '';
     const steps = [
-      { tag: 'Setup', do: fill(S.setup, { w: { sol: 'Solana', btc: 'Bitcoin', alt: c }[chainClass(c)] ?? 'EVM' }), cost: '$0', time: '10 min' },
+      { tag: 'Setup', do: fill(S.setup, { w: { sol: 'Solana', btc: 'Bitcoin', alt: nm(c) }[chainClass(c)] ?? 'EVM' }), cost: '$0', time: '10 min' },
       { tag: 'Verify', do: words(S.verify) + why, cost: '$0', time: '15 min' },
       { tag: 'Check', do: words(S.check), cost: '$0', time: '10 min' },
       { tag: 'Fund', do: words(BOOK.fund[chainClass(c)]), cost: `about $1 to $3 withdrawal fee`, time: '15 min' },
       { tag: 'Enter', do: `${words(play.enter)} Send a $100 test first.`, cost: `${cents(coreTx * g)} gas (${coreTx} tx); ${play.fee}`, time: kind === 'rwa' ? '1 to 3 days, then 30 min' : '15 min' },
     ];
-    if (second) steps.push({ tag: 'Spread', do: fill(S.spread, { own: own(n), second, k: p.chains.length }), cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
+    if (second) steps.push({ tag: 'Spread', do: fill(S.spread, { own: own(n), second: nm(second), k: p.chains.length }), cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
     steps.push(
       { tag: 'Cadence', do: `${words(play.weekly)} Mondays from ${v.start} to ${end} (${weeks} weeks, ${v.window.toLowerCase()} window).`, cost: weekTx ? `${cents(weekTx * g)} a week, ${cents(weeks * weekTx * g)} in all` : 'no gas', time: `10 min a week for ${weeks} weeks` },
       { tag: 'Watch', do: fill(S.watch, { n, floor: short(p.tvl_usd * (1 + v.stop)), pct: Math.round(v.stop * 100), tvl: short(p.tvl_usd) }), cost: '$0', time: '5 min a week' },
@@ -303,7 +303,7 @@
       { tag: 'Record', do: words(S.record), cost: '$0', time: '15 min in all' },
       { tag: 'Budget', do: fill(S.budget, { D, weeks, drop: cents(drop), pct: (share * 100).toFixed(1), gas: cents(gas), idle: earns ? S.earns : fill(S.forgo, { rate: MODEL.tbill * 100, opp: cents(opp) }), net: (net < 0 ? '-' : '') + cents(Math.abs(net)), hours: hours.toFixed(1), verdict, reason, pays: breakEven ? fill(S.pays, { t: usd(breakEven) }) : S.nopay }), cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
     );
-    return { kind, chain: c, second, ticket, share, weeks, drop, gas, opp, net, hours, perHour, verdict, reason, breakEven, end, steps };
+    return { kind, chain: nm(c), second, ticket, share, weeks, drop, gas, opp, net, hours, perHour, verdict, reason, breakEven, end, steps };
   }
   const stepText = (s) => `${s.tag}: ${s.do} Cost: ${s.cost}. Time: ${s.time}.`;
 
@@ -342,7 +342,7 @@
       if (reason) setAside.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason });
       else candidates.push(p);
     }
-    // The stop rule and the calendar come from the snapshot: its board's weekly changes and its date.
+    // Stop rule and calendar from the snapshot: its weekly changes and its date.
     const stop = clamp(quantile(candidates.map((p) => p.change_7d).filter((x) => x !== null), MODEL.stop_q) / 100, -0.5, -0.05);
     const d0 = new Date(`${asOf}T00:00:00Z`);
     d0.setUTCDate(d0.getUTCDate() + ((8 - d0.getUTCDay()) % 7 || 7));
