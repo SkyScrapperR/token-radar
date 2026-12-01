@@ -259,7 +259,7 @@
     const ticket = size === 'pool' ? clamp(Math.round((p.tvl_usd * MODEL.pool_share) / 100) * 100, 5000, 50000) : size;
     const kind = BOOK.kinds[p.category] ?? 'vault', play = BOOK.plays[kind], coreTx = play.tx, weekTx = play.weekTx;
     const n = p.name, c = p.chains[0] ?? 'its main chain', g = gasPerTx(c), D = usd(ticket);
-    const words = (s) => fill(s, { n, own: own(n), c: nm(c), D, gas: cents(gas * 1.25), tvl: short(p.tvl_usd) });
+    const words = (s) => fill(s, { n, s: p.slug, own: own(n), c: nm(c), D, gas: cents(gas * 1.25), tvl: short(p.tvl_usd) });
     const weeks = WEEKS[v.window];
     const second = p.chains.slice(1).find((x) => gasPerTx(x) < 1) ?? null;
     const gas = (coreTx + weeks * weekTx + 3) * g + (second ? coreTx * gasPerTx(second) : 0) + 2;

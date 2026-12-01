@@ -1,4 +1,8 @@
-// Token Launch Radar page: refits the radar with model.js, checks it against board.json, renders every view.
+// Token Launch Radar page. This file renders; model.js computes; data.js carries the sealed snapshot and the plan wording.
+// Coverage and rank: buildRadar() ranks every tokenless record by implied value, and the strip below re-checks each row
+// against board.json and the watchlist. Value: selectValueModel() and fitValue() fit log(cap / TVL) on traded tokens;
+// oddsModel() turns years listed, size, category and 7-day growth into launch odds; bestSubset() keeps a term only if two
+// held-out tests agree and a noise control fails. No protocol is scored by name. Farm: farmPlan() costs and times each step.
 (function () {
   'use strict';
   const byId = (id) => document.getElementById(id), pl = (s) => `#/p/${encodeURIComponent(s)}`;
@@ -41,6 +45,7 @@
   const copy = (k, o) => esc(window.RADAR_PLAYBOOK.copy[k].replace(/\{(\w+)\}/g, (_, x) => o[x]));
   const cn = (k, o) => `<p class="note">${copy(k, o)}</p>`;
   const { terms: TERM, how: HOW, heads: TH } = window.RADAR_PLAYBOOK, tn = (t) => TERM[t].toLowerCase(), tj = (a) => a.map(tn).join(', ');
+  const kt = (T) => tj(T.filter((t) => t.kept && TERM[t.term]).map((t) => t.term));
   byId('foot').innerHTML = copy('foot', { source: R.source });
 
   const checks = [
@@ -98,6 +103,7 @@
         <div><dt>Do the odds beat the base rate?</dt><dd>${odd.nested.toFixed(3)}<small>blind pick, Brier by time; base ${odd.baseTime.toFixed(3)}</small>${fn('oddsModel')}</dd></div>
         <div id="kf">${kf()}</div>
       </dl>
+      <p class="note" style="margin:-.4rem 0 .8rem">Kept by two held-out tests and a noise control ${fn('bestSubset')}: value — ${kt(val.tests)}; odds — ${kt(odd.tests)}.</p>
       <div class="ledger">${parts.map(([, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
       <p class="legend">${parts.map(([n, k, c]) => `<span><i class="${c}"></i>${n} ${k}</span>`).join('')}<a href="#/method">How it is fitted →</a></p>
       <form class="filters" id="filters" onsubmit="return false">
@@ -149,22 +155,13 @@
     const box = byId('results');
     const active = [f.q && `“${esc(f.q)}”`, f.cat, f.chain && `on ${f.chain}`, f.tier && TIERS[f.tier], f.verdict && `${f.verdict.toLowerCase()} at ${tl(S.ticket)}`].filter(Boolean);
     box.innerHTML = `<p class="count"><span><b>${list.length}</b> of ${rows.length}${active.length ? ` · ${active.join(' · ')}` : ''} · sorted by ${TH.cols[f.sort].toLowerCase()} · ${money(list.reduce((s, r) => s + r.implied_value_usd, 0))} implied</span>
-      <span>Plan at ${tl(S.ticket)}, ${S.share * 100}% drop share · <button type="button" data-x="csv">CSV</button>${active.length || f.sort !== 'rank' ? ' · <a href="#/">Reset</a>' : ''}</span></p>
+      <span>Plan at ${tl(S.ticket)}, ${S.share * 100}% drop share${active.length || f.sort !== 'rank' ? ' · <a href="#/">Reset</a>' : ''}</span></p>
       ${book(1e5, list)}
       <div class="wrap"><table class="board"><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="10" class="empty">No protocol matches.</td></tr>'}</tbody></table></div>`;
     box.querySelectorAll('th button').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.sort;
       f.dir = f.sort === k ? -f.dir : SORTS[k][1]; f.sort = k; writeQ(f); results(f);
     }));
-    box.querySelector('[data-x]').addEventListener('click', () => {
-      // CSV of the rows on screen; no network.
-      const out = list.map(({ rank, slug, name, tvl_usd, launch_odds, value_if_launch_usd, implied_value_usd }) => { const p = plans.get(slug); return { rank, slug, name, tvl_usd, launch_odds, value_if_launch_usd, implied_value_usd, verdict: p.verdict, ticket_usd: p.ticket, net_usd: +p.net.toFixed(2) }; });
-      if (!out.length) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([[Object.keys(out[0]), ...out.map(Object.values)].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' }));
-      a.download = 'token-radar.csv';
-      a.click();
-    });
     box.querySelectorAll('tr[data-slug]').forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('a')) location.hash = `${pl(tr.dataset.slug)}`; }));
   }
 

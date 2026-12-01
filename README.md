@@ -48,6 +48,8 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
   - Each plan has 10 or 11 tagged steps with cost and time, from a fresh wallet and a re-check that the protocol still records no token, to the exit, the tax ledger and the budget.
   - Plans are dated from the snapshot (weekly from 2026-11-16).
   - The stop rule is the board's own 5th-percentile weekly TVL change (−16.2%).
+  - The board's first screen states which terms survived the tests for the value and for the odds, and each plan's verify step names the protocol's DefiLlama page (defillama.com/protocol/<slug>, as text).
+  - The top of `dashboard/app.js` is a short reading guide: which function covers coverage and rank, the value, the odds, the term tests and the farm plans.
   - Each KPI and card names the function that computes it (`selectValueModel()`, `oddsModel()`, `bestSubset()`, `fitValue()`, `farmPlan()`, `priceOf()`), so a figure on screen can be checked against the source.
   - The wording lives in `lib/playbook.json`; every number comes from `dashboard/model.js`, and `main.ts` refuses to write a board whose pool tickets leave their band or that shows a FARM past the stop rule.
 

@@ -59,7 +59,6 @@ fieldset{border:0;padding:0;margin:0;display:flex}
 .count b{color:var(--in);font-size:1.05rem}
 .best{margin:-.2rem 0 .5rem;font-size:.88rem;color:var(--i2)}
 .best a{text-decoration:underline}
-.count button{font:inherit;font-size:.8rem;font-weight:650;color:var(--ac);background:var(--cd);border:1px solid var(--l2);border-radius:6px;padding:0 .5rem;cursor:pointer}
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 .board th{text-align:left;font-size:.76rem;color:var(--mu);font-weight:650;padding:.5rem .44rem;background:var(--sk);border-bottom:1px solid var(--l2);white-space:nowrap}

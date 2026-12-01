@@ -37,7 +37,7 @@
     "forgo": " and a {rate}% T-bill's {opp}",
     "pays": "Pays from a {t} ticket.",
     "nopay": "No ticket up to $100,000 pays at this share.",
-    "verify": "Open {n} only from its DefiLlama listing, match its contract addresses against its docs and look for a points page.",
+    "verify": "Open {n} only from its DefiLlama listing (defillama.com/protocol/{s}), match its contract addresses against its docs and look for a points page.",
     "spread": "Move $500 of the ticket to {own} deployment on {second}, one of its {k} chains, so the wallet is active on more than one.",
     "exit": "On {end}, or when a claim opens: claim only on {own} own site and never pay to claim; withdraw, revoke the approvals and log every transaction hash.",
     "check": "Before any deposit, confirm on DefiLlama that {n} still records no token and that its TVL is still near {tvl}; if a token now shows, stop: the launch this plan farms has happened.",
