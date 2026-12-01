@@ -201,7 +201,6 @@
       return { n: b.length, said: b.reduce((s, x) => s + x[0], 0) / b.length, saw: b.reduce((s, x) => s + x[1], 0) / b.length };
     });
     const d = design(cols), w = logistic(fitRate(pop).map((r) => ({ x: d(r), y: r.y })));
-    // Bootstrap the kept odds weights, as for the value.
     const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => logistic(pop.map(() => pop[Math.floor(next() * pop.length)]).map((r) => ({ x: d(r), y: r.y }))));
     const sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[j] - m) ** 2, 0) / (ws.length - 1)); });
     const late = quantile(pop.map((r) => r.f.age), 0.95);
@@ -242,8 +241,6 @@
     });
     return { sd, range: ranks.map((r) => [Math.round(quantile(r, 0.1)), Math.round(quantile(r, 0.9))]) };
   }
-
-  // farm plans and their economics
 
   // Chains that need their own wallet are listed in the playbook; any other is taken as EVM.
   const chainClass = (c) => (c === 'Ethereum' ? 'eth' : c === 'Bitcoin' ? 'btc' : c === 'Solana' ? 'sol' : BOOK.non_evm.includes(c) ? 'alt' : 'evm');

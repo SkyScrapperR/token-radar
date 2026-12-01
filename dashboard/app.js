@@ -24,8 +24,9 @@
   const table = (cls, head, body) => `<table class="${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`;
   const verdictChip = (v) => chip(v, v.toLowerCase());
-  const flags = (r) => (r.on_watchlist ? chip('Watchlist', 'watch') : r.tvl_usd < R.floor_usd ? chip('Early', 'early') : '') +
-    (r.model.family_token ? chip(`Sibling ${esc(r.model.family_token.symbol)}`, 'warn') : '') + (r.model.parent_on_record ? chip('Has parent', 'warn') : '') + (r.model.chain_module ? chip('Chain app', 'warn') : '');
+  const tier = (r) => (r.on_watchlist ? chip('Watchlist', 'watch') : r.tvl_usd < R.floor_usd ? chip('Early', 'early') : '');
+  const warns = (r) => [r.model.family_token && `Sibling ${esc(r.model.family_token.symbol)}`, r.model.parent_on_record && 'Has parent', r.model.chain_module && 'Chain app'].filter(Boolean);
+  const flags = (r) => tier(r) + warns(r).map((w) => chip(w, 'warn')).join('');
   const vOf = (r) => ({ implied: r.implied_value_usd, window: r.launch_window, family: r.model.family_token, parent: r.model.parent_on_record, module: r.model.chain_module, stop: R.stop, start: R.start });
 
   // state and shell
@@ -139,7 +140,7 @@
       const p = plans.get(r.slug), b = r.band_usd, w = (x) => Math.min(100, (100 * Math.sqrt(x / top))).toFixed(1);
       return `<tr data-slug="${esc(r.slug)}"${p.verdict === 'FARM' ? ' class="f"' : ''}>
         <td class="c-rank">${r.rank}<small>${r.rank_range.join('–')}</small></td>
-        <td class="c-name"><a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a>${flags(r)}<small>${esc(r.category || 'Uncategorised')} · ${esc(r.chains[0] || '—')}${r.chains.length > 1 ? ` +${r.chains.length - 1}` : ''}</small></td>
+        <td class="c-name"><a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a>${tier(r)}<small>${esc(r.category || 'Uncategorised')} · ${esc(r.chains[0] || '—')}${r.chains.length > 1 ? ` +${r.chains.length - 1}` : ''}${warns(r).slice(0, 1).map((w) => ` · <em>${w}</em>`).join('')}</small></td>
         <td class="num">${money(r.tvl_usd)}</td><td class="num ${trend(r.change_7d)}">${pct(r.change_7d)}</td><td class="num">${span(r.age_days)}</td>
         <td class="c-odds"><b>${share(r.launch_odds)}</b><span class="meter"><i style="width:${share(r.launch_odds)}"></i></span></td>
         <td class="num">${money(r.value_if_launch_usd)}</td>
