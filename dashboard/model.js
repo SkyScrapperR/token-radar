@@ -309,7 +309,7 @@
 
   function buildRadar(snapshot, playbook) {
     BOOK = playbook;
-    const asOf = snapshot.as_of, watch = new Set(snapshot.watchlist), all = snapshot.protocols;
+    const asOf = snapshot.as_of, watch = new Set(snapshot.watchlist), all = [...snapshot.protocols].sort(bySlug);
     const dated = all.map((p) => ageDays(asOf, p.listed_at)).filter((a) => a !== null);
     // Family (a same-brand token, or a parent on record) is flagged, not priced.
     const brands = new Map();
