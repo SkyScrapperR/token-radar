@@ -58,7 +58,7 @@
     return Number.isFinite(d) ? Math.max(0, d) : null;
   }
 
-  /** Solve the small symmetric system A w = b (Gaussian elimination with partial pivoting). */
+  /** Solve A w = b (Gaussian elimination, partial pivoting). */
   function solve(A, b) {
     const n = b.length, M = A.map((row, i) => [...row, b[i]]);
     for (let c = 0; c < n; c++) {
@@ -159,30 +159,36 @@
   }
 
   /**
-   * Launch odds from the peers' record: the share of dated, rule-passing protocols that record a token, fitted on
-   * years listed; size, 7-day growth and chain count stay only if they lower the Brier score both 5-fold and by
-   * time (the older half predicting the newer). As a launch curve
-   * F, a tokenless protocol's odds are (F(late) - F(now)) / (1 - F(now)), late = the 95th-percentile age.
+   * Launch odds: "records a token" on years listed; a term stays only if it lowers the Brier score 5-fold and by time.
+   * As a launch curve F, a tokenless protocol's odds are (F(late) - F(now)) / (1 - F(now)), late = the P95 age.
    */
   function oddsModel(pop) {
-    const design = (cols) => (r) => [1, r.f.age, ...cols.map((t) => r.f[t])];
+    // Category enters as its shrunk token rate (logit), counted on the training rows only: no test sees its own answer.
+    let rate = null;
+    const fitRate = (rows) => {
+      const base = rows.reduce((s, r) => s + r.y, 0) / rows.length, m = new Map();
+      for (const r of rows) { const e = m.get(r.c) ?? [0, 0]; e[0] += r.y; e[1]++; m.set(r.c, e); }
+      rate = (c) => { const [k, n] = m.get(c) ?? [0, 0], q = (k + MODEL.cat_shrink * base) / (n + MODEL.cat_shrink); return Math.log(q / (1 - q)); };
+      return rows;
+    };
+    const design = (cols) => (r) => [1, r.f.age, ...cols.map((t) => (t === 'category' ? rate(r.c) : r.f[t]))];
     const dot = (x, w) => x.reduce((t, v, i) => t + v * w[i], 0);
     const older = [...pop].sort((a, b) => (a.p.listed_at < b.p.listed_at ? -1 : a.p.listed_at > b.p.listed_at ? 1 : bySlug(a.p, b.p)));
     const half = older.length >> 1, newer = older.slice(half);
     const score = (cols) => {
       const d = design(cols), cv = [];
       for (let fold = 0; fold < 5; fold++) {
-        const w = logistic(pop.filter((_, i) => i % 5 !== fold).map((r) => ({ x: d(r), y: r.y })));
+        const w = logistic(fitRate(pop.filter((_, i) => i % 5 !== fold)).map((r) => ({ x: d(r), y: r.y })));
         pop.forEach((r, i) => { if (i % 5 === fold) cv[i] = sigmoid(dot(d(r), w)); });
       }
-      const wt = logistic(older.slice(0, half).map((r) => ({ x: d(r), y: r.y })));
+      const wt = logistic(fitRate(older.slice(0, half)).map((r) => ({ x: d(r), y: r.y })));
       return { cv, brier: pop.reduce((s, r, i) => s + (cv[i] - r.y) ** 2, 0) / pop.length, time: newer.reduce((s, r) => s + (sigmoid(dot(d(r), wt)) - r.y) ** 2, 0) / newer.length };
     };
     const base = pop.reduce((s, r) => s + r.y, 0) / pop.length;
     const baseBrier = pop.reduce((s, r) => s + (r.y - base) ** 2, 0) / pop.length;
     let cols = [], best = score(cols);
     const tests = [{ term: 'age', brier: best.brier, time: best.time, kept: true }];
-    for (const term of ['size', 'growth', 'chains', 'noise']) {
+    for (const term of ['size', 'category', 'growth', 'chains', 'noise']) {
       const s = score([...cols, term]), kept = s.brier < best.brier && s.time < best.time;
       tests.push({ term, brier: s.brier, time: s.time, kept });
       if (kept) { cols = [...cols, term]; best = s; }
@@ -193,14 +199,14 @@
       const b = byP.slice(Math.floor((k * byP.length) / 5), Math.floor(((k + 1) * byP.length) / 5));
       return { n: b.length, said: b.reduce((s, x) => s + x[0], 0) / b.length, saw: b.reduce((s, x) => s + x[1], 0) / b.length };
     });
-    const d = design(cols), w = logistic(pop.map((r) => ({ x: d(r), y: r.y })));
+    const d = design(cols), w = logistic(fitRate(pop).map((r) => ({ x: d(r), y: r.y })));
     // Bootstrap the kept odds weights, as for the value.
     const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => logistic(pop.map(() => pop[Math.floor(next() * pop.length)]).map((r) => ({ x: d(r), y: r.y }))));
     const sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[j] - m) ** 2, 0) / (ws.length - 1)); });
     const late = quantile(pop.map((r) => r.f.age), 0.95);
-    const F = (f) => sigmoid(d({ f }).reduce((t, x, i) => t + x * w[i], 0));
-    const odds = (f) => {
-      const now = F(f), end = F({ ...f, age: Math.max(late, f.age) });
+    const F = (f, c) => sigmoid(d({ f, c }).reduce((t, x, i) => t + x * w[i], 0));
+    const odds = (f, c) => {
+      const now = F(f, c), end = F({ ...f, age: Math.max(late, f.age) }, c);
       return clamp((end - now) / (1 - now), MODEL.odds_floor, MODEL.odds_cap);
     };
     const bins = [[0, 0.5], [0.5, 1], [1, 2], [2, 3], [3, 99]].map(([lo, hi]) => {
@@ -238,7 +244,7 @@
 
   // farm plans and their economics
 
-  // Chains a board row starts on that need their own wallet; every other is taken to be EVM-compatible.
+  // Chains that need their own wallet; any other is taken as EVM.
   const NON_EVM = /^(Stellar|Sui|Aptos|Provenance|Ripple|Algorand|Bittensor|Tron|Noble|Strato|XION|Canton|Qubic|Stacks|Starknet|Bifrost Network|Proton|Near|TON|Cardano)$/;
   const chainClass = (c) => (c === 'Ethereum' ? 'eth' : c === 'Bitcoin' ? 'btc' : c === 'Solana' ? 'sol' : NON_EVM.test(c) ? 'alt' : 'evm');
   const GAS = { eth: 3, btc: 2, sol: 0.01, evm: 0.05, alt: 0.05 };
@@ -285,16 +291,16 @@
     const why = v.family ? ` ${v.family.name} already records ${v.family.symbol}, so rewards may come in ${v.family.symbol}.` : v.parent ? ` DefiLlama files ${n} under a parent: note which, since a token may come from it.` : '';
     const steps = [
       { tag: 'Setup', do: `Make a fresh ${chainClass(c) === 'sol' ? 'Solana' : chainClass(c) === 'btc' ? 'Bitcoin' : chainClass(c) === 'alt' ? c : 'EVM'} wallet used only for this farm and keep its seed offline.`, cost: '$0', time: '10 min' },
-      { tag: 'Verify', do: `Open ${n} only from its DefiLlama listing, match its contract addresses against its docs and look for a points page.${why}`, cost: '$0', time: '15 min' },
+      { tag: 'Verify', do: words(BOOK.steps.verify) + why, cost: '$0', time: '15 min' },
       { tag: 'Check', do: words(BOOK.steps.check), cost: '$0', time: '10 min' },
       { tag: 'Fund', do: words(BOOK.fund[chainClass(c)]), cost: `about $1 to $3 withdrawal fee`, time: '15 min' },
       { tag: 'Enter', do: `${words(play.enter)} Send a $100 test first.`, cost: `${cents(coreTx * g)} gas (${coreTx} tx); ${play.fee}`, time: kind === 'rwa' ? '1 to 3 days, then 30 min' : '15 min' },
     ];
-    if (second) steps.push({ tag: 'Spread', do: `Move $500 of the ticket to ${own(n)} deployment on ${second}, one of its ${p.chains.length} chains, so the wallet is active on more than one.`, cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
+    if (second) steps.push({ tag: 'Spread', do: fill(BOOK.steps.spread, { own: own(n), second, k: p.chains.length }), cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
     steps.push(
       { tag: 'Cadence', do: `${words(play.weekly)} Mondays from ${v.start} to ${end} (${weeks} weeks, ${v.window.toLowerCase()} window).`, cost: weekTx ? `${cents(weekTx * g)} a week, ${cents(weeks * weekTx * g)} in all` : 'no gas', time: `10 min a week for ${weeks} weeks` },
       { tag: 'Watch', do: `Each Monday, leave if TVL prints below ${short(p.tvl_usd * (1 + v.stop))} (${Math.round(v.stop * 100)}% in a week from today's ${short(p.tvl_usd)}, worse than 95% of this board's weeks), if withdrawals pause, or once ${n} names a snapshot date.`, cost: '$0', time: '5 min a week' },
-      { tag: 'Exit', do: `On ${end}, or when a claim opens: claim only on ${own(n)} own site and never pay to claim; withdraw, revoke the approvals and log every transaction hash.`, cost: `${cents(3 * g)} gas`, time: '25 min' },
+      { tag: 'Exit', do: fill(BOOK.steps.exit, { own: own(n), end }), cost: `${cents(3 * g)} gas`, time: '25 min' },
       { tag: 'Record', do: words(BOOK.steps.record), cost: '$0', time: '15 min in all' },
       { tag: 'Budget', do: `At ${D} for ${weeks} weeks: modelled drop ${cents(drop)} (${(share * 100).toFixed(1)}% of the implied value, pro rata to your slice of TVL, launch odds counted) minus gas ${cents(gas)}${earns ? ' (its own yield is taken to match a T-bill)' : ` and a ${MODEL.tbill * 100}% T-bill's ${cents(opp)}`} = ${net < 0 ? '-' : ''}${cents(Math.abs(net))} for ${hours.toFixed(1)} h of work: ${verdict}, ${reason}. ${breakEven ? `Pays from a ${usd(breakEven)} ticket.` : 'No ticket up to $100,000 pays at this share.'}`, cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
     );
@@ -324,7 +330,7 @@
     const compsDated = comps.filter((c) => c.p.listed_at).sort((a, b) => (a.p.listed_at < b.p.listed_at ? -1 : a.p.listed_at > b.p.listed_at ? 1 : bySlug(a.p, b.p)));
     const value = selectValueModel(comps, compsDated);
     const pop = all.filter((p) => p.listed_at && !setAsideReason(p)).sort(bySlug).map(withF)
-      .map((r) => ({ ...r, y: recordsToken(r.p) ? 1 : 0, years: ageDays(asOf, r.p.listed_at) / 365.25 }));
+      .map((r) => ({ ...r, c: r.p.category, y: recordsToken(r.p) ? 1 : 0, years: ageDays(asOf, r.p.listed_at) / 365.25 }));
     const odds = oddsModel(pop);
 
     const candidates = [], setAside = [];
@@ -344,7 +350,7 @@
       const logMult = value.fit.price(f, p.category);
       const ifLaunch = Math.round(p.tvl_usd * Math.exp(logMult));
       const sib = sibling(p), family = sib ? { name: sib.name, symbol: sib.symbol ?? sib.gecko_id } : null;
-      const launchOdds = r4(odds.odds(f));
+      const launchOdds = r4(odds.odds(f, p.category));
       const implied = Math.max(1, Math.round(ifLaunch * launchOdds));
       return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), stop, start };
     }).sort((a, b) => b.implied - a.implied || bySlug(a.p, b.p));
@@ -372,7 +378,7 @@
     return {
       as_of: asOf, source: snapshot.source, floor_usd: snapshot.floor_usd, model: MODEL, median_age_days: ctx.medianAge, stop, start,
       // Reprice any protocol record (the detail view's what-if rows): the same fit and odds, no refit.
-      priceOf: (p) => { const f = features(p, ctx), ifLaunch = p.tvl_usd * Math.exp(value.fit.price(f, p.category)), o = odds.odds(f); return { odds: o, implied: ifLaunch * o }; },
+      priceOf: (p) => { const f = features(p, ctx), ifLaunch = p.tvl_usd * Math.exp(value.fit.price(f, p.category)), o = odds.odds(f, p.category); return { odds: o, implied: ifLaunch * o }; },
       value, odds, comps, rows, trading, set_aside: setAside.sort((a, b) => b.tvl_usd - a.tvl_usd || bySlug(a, b)),
       ledger: { protocols: all.length, board: rows.length, comps: comps.length, priced_other: priced - comps.length, token_no_cap: all.filter(recordsToken).length - priced, set_aside: setAside.length },
     };

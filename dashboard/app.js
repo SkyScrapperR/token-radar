@@ -38,7 +38,7 @@
   const TABS = [['', 'Board', rows.length], ['tokens', 'Token on record', R.trading.length], ['aside', 'Set aside', R.set_aside.length], ['method', 'Method', '']];
   const tabs = (on) => { document.getElementById('tabs').innerHTML = TABS.map(([k, t, n]) => `<a href="#/${k}" class="tab${k === on ? ' on' : ''}">${t} <span>${n}</span></a>`).join(''); };
   document.getElementById('meta').innerHTML = `DefiLlama snapshot <b>${R.as_of}</b> · model ${md.version}, refitted in this page`;
-  // Fixed prose lives in the playbook beside the plan wording (data.js); every figure in it is filled from here.
+  // Fixed prose lives in the playbook (data.js); every figure in it is filled from here.
   const copy = (k, o) => esc(window.RADAR_PLAYBOOK.copy[k].replace(/\{(\w+)\}/g, (_, x) => o[x]));
   document.getElementById('foot').innerHTML = copy('foot', { source: R.source });
 
@@ -174,7 +174,7 @@
 
   // detail
   const TERM = window.RADAR_PLAYBOOK.terms, HOW = window.RADAR_PLAYBOOK.how;
-  // A farm book from the rows on screen: FARM verdicts by net per dollar, each at its own ticket, until the budget is spent.
+  // A farm book from the rows on screen: FARM by net per dollar, each at its own ticket, until the budget is spent.
   function book(B, from) {
     let left = B;
     const pick = from.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].net / b[1].ticket - a[1].net / a[1].ticket).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);
@@ -261,7 +261,7 @@
         <section class="card"><h2>Value if it launches</h2>
           <p class="note">${copy('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}</p>
           ${table('mini', ['Term, added in order', 'Leave-one-out', 'By time', ''], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `+ ${TERM[t.term].toLowerCase()}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')]))}
-          <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${TERM[c].toLowerCase()} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${TERM[c].toLowerCase()} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. A dollar in a big pool buys a thinner slice of a token. Ranges: P25–P75 and P10–P90 of the leave-one-out misses; newer tokens landed inside ${share(val.cover50)} and ${share(val.cover80)} of the time.</p>
+          <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${TERM[c].toLowerCase()} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${TERM[c].toLowerCase()} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. ${copy('ranges', { c50: share(val.cover50), c80: share(val.cover80) })}</p>
           ${scatter()}</section>
         <section class="card"><h2>Farm economics</h2>
           ${table('mini', [`Verdicts at a ${md.share * 100}% share`, 'FARM', 'MARGINAL', 'SKIP'], ['pool', ...md.tickets].map((t) => { const c = { FARM: 0, MARGINAL: 0, SKIP: 0 }; for (const r of rows) c[M.farmPlan(r, vOf(r), t, md.share).verdict]++; return [tl(t), c.FARM, c.MARGINAL, c.SKIP]; }))}

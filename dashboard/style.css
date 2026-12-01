@@ -114,7 +114,7 @@ td small{display:block;color:var(--mute);font-size:.78rem;white-space:nowrap}
 .tiles div{background:var(--sunk);border-radius:8px;padding:.45rem .7rem}
 .tiles dd{margin:0;font-size:1.15rem;font-weight:700}
 .plan{list-style:none;margin:0;padding:0}
-.plan li{display:grid;grid-template-columns:4.6rem 1fr;gap:.6rem;padding:.4rem 0;border-top:1px solid var(--line);font-size:.88rem;line-height:1.45}
+.plan li{display:grid;grid-template-columns:4.6rem 1fr;gap:.6rem;padding:.35rem 0;border-top:1px solid var(--line);font-size:.88rem;line-height:1.45}
 .plan li:first-child{border-top:0}
 .plan p{display:inline;margin-right:.5rem}
 .plan span{font-size:.8rem;color:var(--ink2);margin-right:1rem;display:inline-block;max-width:100%}
