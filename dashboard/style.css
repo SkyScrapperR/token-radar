@@ -23,7 +23,8 @@ h2 small{color:var(--mu);font-weight:500;font-size:.85rem}
 h3{font-size:.95rem;margin:1rem 0 .4rem}
 .lede{color:var(--i2);margin:0 0 .8rem;max-width:72rem}
 .lede b,.facts b,.plan p{color:var(--in)}
-.top5{display:none;padding-left:1.3rem}.top5 small{display:block;color:var(--mu)}
+code{font:500 .72rem ui-monospace,Consolas,monospace;color:var(--ac)}
+.kpis code{display:block;margin-top:.1rem}
 .checks{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .9rem;font-size:.84rem}
 .checks span{padding:.15rem .6rem;border-radius:6px;background:var(--c2);color:var(--ac);font-weight:600}
 .checks .bad{background:var(--r2);color:var(--ro)}
@@ -57,7 +58,7 @@ fieldset{border:0;padding:0;margin:0;display:flex}
 .count{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.3rem 1rem;margin:0 0 .45rem;color:var(--i2);font-size:.9rem}
 .count b{color:var(--in);font-size:1.05rem}
 .best{margin:-.2rem 0 .5rem;font-size:.88rem;color:var(--i2)}
-.best a,.top5 a{text-decoration:underline}
+.best a{text-decoration:underline}
 .count button{font:inherit;font-size:.8rem;font-weight:650;color:var(--ac);background:var(--cd);border:1px solid var(--l2);border-radius:6px;padding:0 .5rem;cursor:pointer}
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
@@ -84,7 +85,7 @@ td small em{color:var(--ro);font-style:normal}
 .band{height:8px}
 .band i{position:absolute;top:0;bottom:0;background:#2f6f68;border-radius:4px}
 .band em{position:absolute;top:-3px;width:3px;height:14px;background:var(--ac)}
-.chip{display:inline-block;font-size:.7rem;font-weight:750;padding:.05rem .45rem;border-radius:999px;vertical-align:1px}
+.chip{display:inline-block;white-space:nowrap;font-size:.7rem;font-weight:750;padding:.05rem .45rem;border-radius:999px;vertical-align:1px}
 .watch{color:var(--am);background:var(--m2)}.early{color:var(--bl);background:var(--b2)}.warn{color:var(--ro);background:var(--r2)}
 .farm{color:var(--bg);background:var(--up)}.marginal{color:var(--am);background:var(--m2)}.skip{color:var(--mu);background:var(--ln)}
 .mini span{padding:.05rem .4rem;border-radius:5px}
@@ -134,7 +135,6 @@ td small em{color:var(--ro);font-style:normal}
 .meta{margin:0}
 .dhead,.grid2{grid-template-columns:minmax(0,1fr)}
 .big{text-align:left}
-.top5{display:block}
 .filters>label{width:100%}
 fieldset{flex-wrap:wrap}
 .tiles{grid-template-columns:repeat(2,1fr)}

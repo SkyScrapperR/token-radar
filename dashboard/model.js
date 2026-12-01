@@ -57,7 +57,7 @@
     return Number.isFinite(d) ? Math.max(0, d) : null;
   }
 
-  /** Solve A w = b (Gaussian elimination, partial pivoting). */
+  /** Solve A w = b (Gauss, partial pivoting). */
   function solve(A, b) {
     const n = b.length, M = A.map((row, i) => [...row, b[i]]);
     for (let c = 0; c < n; c++) {
@@ -110,7 +110,7 @@
     return { w, cols, effect, numeric, price };
   }
 
-  /** Held-out misses of a spec: leave-one-out, and by time (the older half prices the newer). */
+  /** Held-out misses: leave-one-out, and by time (the older half prices the newer). */
   function heldOut(comps, dated, spec) {
     const loo = comps.map((c, i) => c.z - fitValue(comps.filter((_, j) => j !== i), spec).price(c.f, c.p.category));
     const half = dated.length >> 1, older = fitValue(dated.slice(0, half), spec);
@@ -142,7 +142,7 @@
     return { spec, tests, clean: pick.clean, fit: fitValue(comps, spec), q, flat: tests[0], held: best, cover50: inside(q[1], q[2]), cover80: inside(q[0], q[3]) };
   }
 
-  /** Logistic fit of "records a token" on [1, ...xs] by Newton's method (a tiny ridge keeps it stable). */
+  /** Logistic fit by Newton's method (a tiny ridge keeps it stable). */
   function logistic(rows) {
     const k = rows[0].x.length;
     let w = new Array(k).fill(0);
@@ -178,19 +178,19 @@
     const mean = (P) => P.reduce((s, r) => s + r.y, 0) / P.length;
     const scoreOn = (P) => (cols) => {
       const d = design(cols), cv = [], older = [...P].sort(byListed), half = older.length >> 1, newer = older.slice(half);
+      let b5 = 0; // base rate, same folds
       for (let fold = 0; fold < 5; fold++) {
-        const w = logistic(fitRate(P.filter((_, i) => i % 5 !== fold)).map((r) => ({ x: d(r), y: r.y })));
-        P.forEach((r, i) => { if (i % 5 === fold) cv[i] = sigmoid(dot(d(r), w)); });
+        const tr = P.filter((_, i) => i % 5 !== fold), w = logistic(fitRate(tr).map((r) => ({ x: d(r), y: r.y }))), m = mean(tr);
+        P.forEach((r, i) => { if (i % 5 === fold) { cv[i] = sigmoid(dot(d(r), w)); b5 += (r.y - m) ** 2; } });
       }
       const wt = logistic(fitRate(older.slice(0, half)).map((r) => ({ x: d(r), y: r.y })));
-      return { cv, brier: P.reduce((s, r, i) => s + (cv[i] - r.y) ** 2, 0) / P.length, time: newer.reduce((s, r) => s + (sigmoid(dot(d(r), wt)) - r.y) ** 2, 0) / newer.length, base: newer.reduce((s, r) => s + (r.y - mean(older.slice(0, half))) ** 2, 0) / newer.length };
+      return { cv, brier: P.reduce((s, r, i) => s + (cv[i] - r.y) ** 2, 0) / P.length, time: newer.reduce((s, r) => s + (sigmoid(dot(d(r), wt)) - r.y) ** 2, 0) / newer.length, base: newer.reduce((s, r) => s + (r.y - mean(older.slice(0, half))) ** 2, 0) / newer.length, b5: b5 / P.length };
     };
-    const base = mean(pop), baseBrier = pop.reduce((s, r) => s + (r.y - base) ** 2, 0) / pop.length;
     const T = ['size', 'category', 'growth', 'chains'], errs = (s) => [s.brier, s.time], pick = bestSubset(T, scoreOn(pop), errs), cols = pick.cols, best = pick.s;
     // Nested: terms picked on the older half alone, scored on the newer half they never saw.
     const blind = bestSubset(T, scoreOn([...pop].sort(byListed).slice(0, pop.length >> 1)), errs).cols, nested = scoreOn(pop)(blind).time;
     const tests = [{ term: 'age', brier: pick.base.brier, time: pick.base.time, kept: true }, ...pick.rows.map((r) => ({ term: r.term, brier: r.s.brier, time: r.s.time, kept: r.kept, ok: r.ok }))];
-    // Calibration: held-out predictions by fifth against what the peers record.
+    // Calibration: 5-fold predictions by fifth against the record.
     const byP = pop.map((r, i) => [best.cv[i], r.y]).sort((a, b) => a[0] - b[0]);
     const calib = [0, 1, 2, 3, 4].map((k) => {
       const b = byP.slice(Math.floor((k * byP.length) / 5), Math.floor(((k + 1) * byP.length) / 5));
@@ -207,7 +207,7 @@
       const now = F(f, c, W, rt), end = F({ ...f, age: Math.max(late, f.age) }, c, W, rt);
       return clamp((end - now) / (1 - now), MODEL.odds_floor, MODEL.odds_cap);
     };
-    return { w, sd, cols, tests, clean: pick.clean, odds, draw: (b, f, c) => odds(f, c, ...ws[b]), calib, brier: best.brier, time: best.time, baseBrier, baseTime: best.base, nested, blind, n: pop.length };
+    return { w, sd, cols, tests, clean: pick.clean, odds, draw: (b, f, c) => odds(f, c, ...ws[b]), calib, brier: best.brier, time: best.time, baseBrier: best.b5, baseTime: best.base, nested, blind, n: pop.length };
   }
 
   /** Seeded generator (mulberry32): Node and the browser draw the same resamples. */
@@ -233,10 +233,10 @@
       const m = ws.reduce((s, w) => s + w[j], 0) / ws.length;
       return Math.sqrt(ws.reduce((s, w) => s + (w[j] - m) ** 2, 0) / (ws.length - 1));
     });
-    return { sd, range: ranks.map((r) => [Math.round(quantile(r, 0.1)), Math.round(quantile(r, 0.9))]) };
+    const range = ranks.map((r) => [Math.round(quantile(r, 0.1)), Math.round(quantile(r, 0.9))]);
+    return { sd, range, width: median(range.map(([a, b]) => b - a)) };
   }
 
-  // Non-EVM chains are listed in the playbook; others count as EVM.
   const chainClass = (c) => (c === 'Ethereum' ? 'eth' : c === 'Bitcoin' ? 'btc' : c === 'Solana' ? 'sol' : BOOK.non_evm.includes(c) ? 'alt' : 'evm');
   const GAS = { eth: 3, btc: 2, sol: 0.01, evm: 0.05, alt: 0.05 };
   const gasPerTx = (c) => (c === 'Tron' ? 1 : GAS[chainClass(c)]);
@@ -331,10 +331,10 @@
 
     const candidates = [], setAside = [], aside = (p, reason, radar) => setAside.push({ slug: p.slug, name: p.name, category: p.category, tvl_usd: p.tvl_usd, reason, radar });
     // Past the house rule: the brand's token trades, or the name holds a traded ticker (stTICKER).
-    const syms = new Set(all.map((p) => p.symbol)), held = (p) => p.name.split(' ').find((w) => /^[a-z]{1,3}[A-Z]/.test(w) && syms.has(w.replace(/^[a-z]+/, '')));
+    const syms = new Map(all.map((p) => [p.symbol, p.name])), held = (p) => p.name.split(' ').map((w) => ({ w, t: w.replace(/^[a-z]{1,3}(?=[A-Z])/, '') })).find((x) => x.t !== x.w && syms.has(x.t));
     for (const p of all) {
       if (recordsToken(p)) continue;
-      const s = sibling(p), house = setAsideReason(p), own = s ? `Brand token trades: ${s.symbol ?? s.gecko_id} (${s.name})` : held(p) && `Receipt of a traded token: ${held(p)}`;
+      const s = sibling(p), house = setAsideReason(p), own = s ? fill(BOOK.out.brand, { n: s.name, t: s.symbol ?? s.gecko_id }) : held(p) && fill(BOOK.out.receipt, { ...held(p), n: syms.get(held(p).t) });
       if (!watch.has(p.slug) && (house || own)) aside(p, house || own, !house);
       else candidates.push(p);
     }
@@ -350,7 +350,7 @@
     }).sort((a, b) => b.implied - a.implied || bySlug(a.p, b.p)).filter((v) => {
       // One launch per team: a brand's later listing on a shared chain is set aside.
       const l = firsts.find((x) => brandOf(x.p.name).length > 2 && brandOf(x.p.name) === brandOf(v.p.name) && x.p.chains.some((c) => v.p.chains.includes(c)));
-      return !l || watch.has(v.p.slug) ? firsts.push(v) : aside(v.p, `Another listing of ${l.p.name}: one launch, ranked once`, true) && false;
+      return !l || watch.has(v.p.slug) ? firsts.push(v) : aside(v.p, fill(BOOK.out.repeat, { l: l.p.name }), true) && false;
     });
     // Stop rule and calendar from the snapshot.
     const stop = clamp(quantile(scored.map((v) => v.p.change_7d).filter((x) => x !== null), MODEL.stop_q) / 100, -0.5, -0.05);
@@ -359,6 +359,7 @@
     const start = d0.toISOString().slice(0, 10);
     const boot = bootstrap(comps, value.spec, scored, odds);
     value.sd = boot.sd;
+    value.width = boot.width;
     const band = (x) => { const [p10, p25, p75, p90] = value.q.map((q) => Math.max(1, Math.round(x * Math.exp(q)))); return { p10, p25, p75, p90 }; };
     const c2 = (x) => Math.round(x * 100) / 100;
     const rows = scored.map((v, i) => {
@@ -381,7 +382,7 @@
     const trading = all.filter(recordsToken).map((p) => ({ slug: p.slug, name: p.name, symbol: p.symbol, category: p.category, tvl_usd: p.tvl_usd, mcap_usd: p.mcap_usd, comp: compSet.has(p.slug) }));
     return {
       as_of: asOf, source: snapshot.source, floor_usd: snapshot.floor_usd, model: MODEL, stop, start,
-      // Reprice an edited record for the what-if rows: same fit and odds, no refit.
+      // Reprice an edited record (what-if rows): same fit, no refit.
       priceOf: (p) => { const f = features(p, ctx), ifLaunch = p.tvl_usd * Math.exp(value.fit.price(f, p.category)), o = odds.odds(f, p.category); return { odds: o, implied: ifLaunch * o }; },
       value, odds, comps, rows, trading, set_aside: setAside.sort((a, b) => b.tvl_usd - a.tvl_usd || bySlug(a, b)),
       ledger: { protocols: all.length, board: rows.length, comps: comps.length, priced_other: priced - comps.length, token_no_cap: all.filter(recordsToken).length - priced, set_aside: setAside.length },

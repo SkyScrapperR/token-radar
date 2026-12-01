@@ -21,7 +21,7 @@
   const times = (x) => `×${x < 1 ? x.toPrecision(2) : x < 10 ? x.toFixed(2) : x.toFixed(1)}`;
   const span = (d) => (d === null ? 'undated' : d < 60 ? `${d} d` : d < 730 ? `${Math.round(d / 30.44)} mo` : `${(d / 365.25).toFixed(1)} y`);
   const table = (cls, head, body) => `<table class="${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`;
+  const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`, fn = (...n) => `<code>${n.join('() · ')}()</code>`;
   const verdictChip = (v) => chip(v, v.toLowerCase());
   const tier = (r) => (r.on_watchlist ? chip('Watchlist', 'watch') : r.tvl_usd < R.floor_usd ? chip('Early', 'early') : '');
   const warns = (r) => [r.model.family_token && `Sibling ${esc(r.model.family_token.symbol)}`, r.model.parent_on_record && 'Has parent', r.model.chain_module && 'Chain app'].filter(Boolean);
@@ -82,21 +82,20 @@
     S.ticket = q.get('ticket') === 'pool' ? 'pool' : md.tickets.includes(+q.get('ticket')) ? +q.get('ticket') : md.ticket;
     S.share = md.shares.includes(+q.get('share')) ? +q.get('share') : md.share;
     replan();
-    const f = readQ(q), flat = val.flat, last = val.held;
-    const kf = () => { const [a, b, c] = ['FARM', 'MARGINAL', 'SKIP'].map((v) => rows.filter((r) => plans.get(r.slug).verdict === v).length); return `<dt>Worth farming at ${tl(S.ticket)}?</dt><dd>${a}<small>${b} marginal · ${c} skip</small></dd>`; };
+    const f = readQ(q), flat = val.flat;
+    const kf = () => { const [a, b, c] = ['FARM', 'MARGINAL', 'SKIP'].map((v) => rows.filter((r) => plans.get(r.slug).verdict === v).length); return `<dt>Worth farming at ${tl(S.ticket)}?</dt><dd>${a}<small>${b} marginal · ${c} skip</small>${fn('farmPlan')}</dd>`; };
     const tc = (t) => rows.filter((r) => tierOf(r) === t).length;
     const opt = (v, t2, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(t2)}</option>`;
     const parts = [['Ranked', L.board, 'c1'], ['Traded comps', L.comps, 'c2'], ['Other priced tokens', L.priced_other, 'c3'], ['Token, no market cap', L.token_no_cap, 'c4'], ['Set aside by rule', L.set_aside, 'c5']];
     main.innerHTML = `
       <section class="head"><h1>${rows.length} protocols record no token. Here is what each launch could be worth.</h1>
       <p class="lede"><b>Implied value = value if it launches × launch odds.</b> ${copy('board', { comps: L.comps, odds: tj(['age', ...odd.cols]) })}</p></section>
-      <ol class="top5">${rows.slice(0, 5).map((r) => `<li><a href="${pl(r.slug)}">${esc(r.name)}</a> <b>${money(r.implied_value_usd)}</b><small>${money(r.value_if_launch_usd)} × ${share(r.launch_odds)} odds · no token for ${span(r.age_days)} · ${plans.get(r.slug).verdict}</small></li>`).join('')}</ol>
       ${strip()}
       <dl class="kpis">
         <div><dt>Ranked, no token yet</dt><dd>${rows.length}<small>${onList} watchlist · ${tc('early')} early · ${tc('off')} off-list</small></dd></div>
-        <div><dt>Does the price hold on newer tokens?</dt><dd>${times(last.wfMiss)}<small>vs ${times(flat.wf)} for a flat cap/TVL multiple</small></dd></div>
-        <div><dt>Is the printed range honest?</dt><dd>${share(val.cover50)} · ${share(val.cover80)}<small>newer tokens inside P25–P75 · P10–P90</small></dd></div>
-        <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}<small>Brier 5-fold · by time; base ${odd.baseBrier.toFixed(3)} · ${odd.baseTime.toFixed(3)}</small></dd></div>
+        <div><dt>Does the price hold on newer tokens?</dt><dd>${times(val.nested)}<small>blind pick, by time; flat multiple ${times(flat.wf)}</small>${fn('selectValueModel')}</dd></div>
+        <div><dt>Is the printed range honest?</dt><dd>${share(val.cover50)} · ${share(val.cover80)}<small>newer tokens inside P25–P75 · P10–P90</small>${fn('selectValueModel')}</dd></div>
+        <div><dt>Do the odds beat the base rate?</dt><dd>${odd.nested.toFixed(3)}<small>blind pick, Brier by time; base ${odd.baseTime.toFixed(3)}</small>${fn('oddsModel')}</dd></div>
         <div id="kf">${kf()}</div>
       </dl>
       <div class="ledger">${parts.map(([, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
@@ -158,7 +157,7 @@
       f.dir = f.sort === k ? -f.dir : SORTS[k][1]; f.sort = k; writeQ(f); results(f);
     }));
     box.querySelector('[data-x]').addEventListener('click', () => {
-      // CSV of the rows on screen, from memory: no network.
+      // CSV of the rows on screen; no network.
       const out = list.map(({ rank, slug, name, tvl_usd, launch_odds, value_if_launch_usd, implied_value_usd }) => { const p = plans.get(slug); return { rank, slug, name, tvl_usd, launch_odds, value_if_launch_usd, implied_value_usd, verdict: p.verdict, ticket_usd: p.ticket, net_usd: +p.net.toFixed(2) }; });
       if (!out.length) return;
       const a = document.createElement('a');
@@ -171,13 +170,13 @@
 
   // detail
   const kc = (t) => (t.kept ? chip('kept', 'farm') : t.ok ? chip('not kept', 'skip') : chip('noise beats it', 'warn'));
-  // A farm book from the rows on screen: FARM by net per dollar until the budget is spent.
+  // A simulated book: FARM rows by net per dollar until the budget is spent.
   function book(B, from) {
     let left = B;
     const pick = from.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].net / b[1].ticket - a[1].net / a[1].ticket).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);
     if (!pick.length) return `<p class="best">No FARM verdict among these rows at ${tl(S.ticket)}.</p>`;
     const net = pick.reduce((s, [, p]) => s + p.net, 0), h = pick.reduce((s, [, p]) => s + p.hours, 0);
-    return `<p class="best">A ${money(B)} book at ${tl(S.ticket)}: ${pick.slice(0, 4).map(([r, p]) => `<a href="${pl(r.slug)}">${esc(r.name)}</a> ${money(p.ticket)}`).join(' · ')}${pick.length > 4 ? ` +${pick.length - 4} more` : ''} → <b class="up">${signed(net)}</b> net for ${h.toFixed(0)} h hands-on (${signed(net / h)}/h), ${money(B - left)} deployed</p>`;
+    return `<p class="best">Simulated ${money(B)} book at ${tl(S.ticket)}: ${pick.slice(0, 4).map(([r, p]) => `<a href="${pl(r.slug)}">${esc(r.name)}</a> ${money(p.ticket)}`).join(' · ')}${pick.length > 4 ? ` +${pick.length - 4} more` : ''} → <b class="up">${signed(net)}</b> modelled net for ${h.toFixed(0)} h hands-on (${signed(net / h)}/h), ${money(B - left)} deployed</p>`;
   }
   function detail(r) {
     tabs('');
@@ -185,7 +184,7 @@
     let run = r.tvl_usd;
     const fall = [['TVL', '', money(run), `DefiLlama, ${R.as_of}`]];
     for (const [t, x] of m.parts) { run *= Math.exp(x); fall.push([`× ${TERM[t]}`, times(Math.exp(x)), money(run), t === 'base' ? `fitted intercept over ${L.comps} traded tokens` : t === 'size' ? `TVL ${money(r.tvl_usd)} against $100M` : t === 'age' ? `${span(r.age_days)} listed${r.age_days === null ? ' (median assumed)' : ''}` : t === 'chains' ? `${r.chains.length} chain${r.chains.length > 1 ? 's' : ''}` : '']); }
-    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)}; moves the odds and pool, not the value`]);
+    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)} moves odds ${share(R.priceOf({ ...r, change_7d: 0 }).odds)} → ${share(r.launch_odds)} and the pool`]);
     fall.push(['= Value if it launches', '', `<b>${money(r.value_if_launch_usd)}</b>`, 'what the fit says a token would trade at']);
     fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `by ${tj(['age', ...odd.cols])}${m.family_token || m.parent_on_record || m.chain_module ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
@@ -208,14 +207,14 @@
         <p class="facts"><span>TVL <b>${money(r.tvl_usd)}</b></span><span>7d <b class="${trend(r.change_7d)}">${pct(r.change_7d)}</b></span><span>Listed <b>${r.listed_at || 'no date'}</b></span><span>No token for <b>${span(r.age_days)}</b></span><span>Window <b>${r.launch_window}</b></span></p></div>
         <div class="big"><span>Implied value · estimate</span><b>${money(r.implied_value_usd)}</b><small>P25–P75 ${money(b.p25)} – ${money(b.p75)} · P10–P90 ${money(b.p10)} – ${money(b.p90)}<br>${share(val.cover50)} of newer tokens landed in P25–P75 when held out</small></div></section>
       <div class="grid2"><div>
-        <section class="card"><h2>How the figure is made</h2>${table('fall', TH.fall, fall)}</section>
-        <section class="card"><h2>Farm plan <small>${p.steps.length} steps · ${p.weeks} weeks · ${esc(p.chain)} first</small></h2>
+        <section class="card"><h2>How the figure is made ${fn('fitValue', 'oddsModel')}</h2>${table('fall', TH.fall, fall)}</section>
+        <section class="card"><h2>Farm plan <small>${p.steps.length} steps · ${p.weeks} weeks · ${esc(p.chain)} first</small>${fn('farmPlan')}</h2>
           <ol class="plan">${p.steps.map((s) => `<li><b class="tag">${s.tag}</b><div><p>${esc(s.do)}</p><span><b>Cost</b> ${esc(s.cost)}</span><span><b>Time</b> ${esc(s.time)}</span></div></li>`).join('')}</ol></section>
       </div><div>
         <section class="card"><h2>Farm verdict ${verdictChip(p.verdict)} <span class="${trend(p.net)}">${signed(p.net)}</span><small>${p.reason}; pays from ${p.breakEven ? money(p.breakEven) : 'no ticket to $100K'}</small></h2>
           <dl class="tiles"><div><dt>Ticket</dt><dd>${money(p.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
           <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...tks.map(money)], grid)}
-          <h3>What moves it</h3>${table('mini', TH.what, what)}
+          <h3>What moves it: TVL, 7-day growth, time with no token ${fn('priceOf')}</h3>${table('mini', TH.what, what)}
           ${cn('drop', { hour: money(md.farm_per_hour), tbill: md.tbill * 100 })}</section>
         <section class="card"><h2>Nearest traded comps <small>same category first, then TVL</small></h2>${table('mini', TH.near, near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}${scatter(r)}</section>
       </div></div>`;
@@ -255,17 +254,17 @@
     main.innerHTML = `<section class="head"><h1>${copy('mhead', {})}</h1>
       <p class="lede">${copy('method', {})}</p></section>
       <div class="grid2"><div>
-        <section class="card"><h2>Value if it launches</h2>
+        <section class="card"><h2>Value if it launches ${fn('selectValueModel', 'bestSubset')}</h2>
           ${cn('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}
-          ${table('mini', [`Toggled on the kept set, ${times(val.held.looMiss)} · ${times(val.held.wfMiss)}`, ...TH.vt], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : kc(t)]))}
-          <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${tn(c)} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${tn(c)} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. ${copy('ranges', { c50: share(val.cover50), c80: share(val.cover80) })}</p>
+          ${table('mini', [`${TH.tk} ${times(val.held.looMiss)} · ${times(val.held.wfMiss)}`, ...TH.vt], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : kc(t)]))}
+          <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${tn(c)} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${tn(c)} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. ${copy('ranges', { c50: share(val.cover50), c80: share(val.cover80), wd: val.width })}</p>
           ${scatter()}</section>
         <section class="card"><h2>Farm economics</h2>
           ${table('mini', [`Verdicts at a ${md.share * 100}% share`, 'FARM', 'MARGINAL', 'SKIP'], ['pool', ...md.tickets].map((t) => { const c = { FARM: 0, MARGINAL: 0, SKIP: 0 }; for (const r of rows) c[M.farmPlan(r, vOf(r), t, md.share).verdict]++; return [tl(t), c.FARM, c.MARGINAL, c.SKIP]; }))}
           ${cn('farm', { shares: md.shares.map((s) => `${s * 100}%`).join(', '), tbill: md.tbill * 100, hour: money(md.farm_per_hour) })}</section></div>
-        <section class="card"><h2>Launch odds</h2>
+        <section class="card"><h2>Launch odds ${fn('oddsModel', 'bestSubset')}</h2>
           ${cn('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}
-          ${table('mini', [`Toggled on the kept set, ${odd.brier.toFixed(4)} · ${odd.time.toFixed(4)}`, ...TH.ot], [['base rate', odd.baseBrier.toFixed(4), odd.baseTime.toFixed(4), 'baseline'], ...odd.tests.map((t) => [t.term === 'age' ? 'years listed alone' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, t.brier.toFixed(4), t.time.toFixed(4), kc(t)])])}
+          ${table('mini', [`${TH.tk} ${odd.brier.toFixed(4)} · ${odd.time.toFixed(4)}`, ...TH.ot], [['base rate', odd.baseBrier.toFixed(4), odd.baseTime.toFixed(4), 'baseline'], ...odd.tests.map((t) => [t.term === 'age' ? 'years listed alone' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, t.brier.toFixed(4), t.time.toFixed(4), kc(t)])])}
           ${cn('oddsw', { boot: md.boot, w: ['age', ...odd.cols].map((t, i) => `${tn(t)} ${odd.w[i + 1].toFixed(2)} ±${odd.sd[i + 1].toFixed(2)}`).join(', ') })}
           ${table('mini', TH.calib, odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
           ${table('mini', TH.proof, [['Value', tj(val.blind), `${times(val.nested)} vs ${times(val.flat.wf)} flat`], ['Launch odds', tj(['age', ...odd.blind]), `${odd.nested.toFixed(3)} vs ${odd.tests[0].time.toFixed(3)} years listed alone`], ['Kept, not picked blind', `${tj(val.fit.cols.filter((c) => !val.blind.includes(c))) || 'none'} (value) · ${tj(odd.cols.filter((c) => !odd.blind.includes(c))) || 'none'} (odds)`, 'unconfirmed']])}</section>
