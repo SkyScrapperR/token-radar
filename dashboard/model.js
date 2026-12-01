@@ -11,7 +11,7 @@
 
   /** Stated assumptions (not fitted): the page prints every one. */
   const MODEL = {
-    version: 'fitted-v3',
+    version: 'fitted-v4',
     ratio_clamp: [0.002, 50], // a comp's cap / TVL is clamped here before it is fitted
     cat_shrink: 8, // a category effect is shrunk as if 8 more comps sat at zero
     growth_cap: 30, // 7-day change counted within +-30%
@@ -23,7 +23,8 @@
     tbill: 0.04, // what the ticket would earn risk-free instead
     farm_per_hour: 25, // FARM needs a positive net and at least this much an hour
   };
-  const TERMS = ['size', 'category', 'growth', 'age', 'chains'];
+  // 'noise' is a control: a random number per protocol that the tests must reject, or the tests mean nothing.
+  const TERMS = ['size', 'category', 'growth', 'age', 'chains', 'noise'];
 
   // The house's watchlist product rule, applied at every TVL.
   const PRODUCT = new Set(['Bridge', 'Canonical Bridge', 'Liquid Staking', 'Liquid Restaking', 'Restaked BTC', 'CEX']);
@@ -80,6 +81,7 @@
       growth: clamp(p.change_7d ?? 0, -MODEL.growth_cap, MODEL.growth_cap) / 100,
       age: Math.log1p((age ?? ctx.medianAge) / 365.25),
       chains: Math.log(Math.max(1, p.chains.length)),
+      noise: rng([...p.slug].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261))() - 0.5,
     };
   }
 
@@ -179,7 +181,7 @@
     const baseBrier = pop.reduce((s, r) => s + (r.y - base) ** 2, 0) / pop.length;
     let cols = [], best = score(cols);
     const tests = [{ term: 'age', brier: best.brier, time: best.time, kept: true }];
-    for (const term of ['size', 'growth', 'chains']) {
+    for (const term of ['size', 'growth', 'chains', 'noise']) {
       const s = score([...cols, term]), kept = s.brier < best.brier && s.time < best.time;
       tests.push({ term, brier: s.brier, time: s.time, kept });
       if (kept) { cols = [...cols, term]; best = s; }
@@ -361,6 +363,8 @@
     const trading = all.filter(recordsToken).map((p) => ({ slug: p.slug, name: p.name, symbol: p.symbol, category: p.category, tvl_usd: p.tvl_usd, mcap_usd: p.mcap_usd, comp: compSet.has(p.slug) }));
     return {
       as_of: asOf, source: snapshot.source, floor_usd: snapshot.floor_usd, model: MODEL, median_age_days: ctx.medianAge, stop, start,
+      // Reprice any protocol record (the detail view's what-if rows): the same fit and odds, no refit.
+      priceOf: (p) => { const f = features(p, ctx), ifLaunch = p.tvl_usd * Math.exp(value.fit.price(f, p.category)), o = odds.odds(f); return { odds: o, implied: ifLaunch * o }; },
       value, odds, comps, rows, trading, set_aside: setAside.sort((a, b) => b.tvl_usd - a.tvl_usd || bySlug(a, b)),
       ledger: { protocols: all.length, board: rows.length, comps: comps.length, priced_other: priced - comps.length, token_no_cap: all.filter(recordsToken).length - priced, set_aside: setAside.length },
     };

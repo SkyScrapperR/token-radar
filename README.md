@@ -15,6 +15,8 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
   - Typical miss by time: ×2.05, against ×3.67 for a flat cap/TVL multiple.
   - The P25–P75 and P10–P90 ranges come from the held-out misses; newer tokens landed inside them 57% and 74% of the time.
   - 200 seeded bootstrap refits give each coefficient a standard error (size ±0.12) and each row a P10–P90 rank range.
+  - A random-noise control term is offered last in both selections and must fail; it does. In the odds it lowers the 5-fold score but not the by-time one, which is why both tests are required.
+  - Each detail view re-runs the same fit on an edited record (TVL −30%, 7-day growth +20 points, six more months with no token, one more chain) to show what moves the value and the verdict.
 - **Launch odds:** the peers' record of recording a token, fitted on years listed. A term stays only if it lowers the Brier score both 5-fold and by time:
   - kept: size and chain count (0.206 5-fold, 0.230 by time, against 0.250 for the base rate);
   - 7-day growth helps 5-fold but not by time, so it is shown, not used;

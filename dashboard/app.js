@@ -37,14 +37,16 @@
   const TABS = [['', 'Board', rows.length], ['tokens', 'Token on record', R.trading.length], ['aside', 'Set aside', R.set_aside.length], ['method', 'Method', '']];
   const tabs = (on) => { document.getElementById('tabs').innerHTML = TABS.map(([k, t, n]) => `<a href="#/${k}" class="tab${k === on ? ' on' : ''}">${t} <span>${n}</span></a>`).join(''); };
   document.getElementById('meta').innerHTML = `DefiLlama snapshot <b>${R.as_of}</b> · model ${md.version}, refitted in this page`;
-  document.getElementById('foot').textContent = `${R.source}. Every value, range, odds figure and farm budget is this model's estimate from one sealed snapshot: not a price, not a forecast that a token will launch, not financial advice. "Records no token" is DefiLlama's record, not proof that none exists.`;
+  // Fixed prose lives in the playbook beside the plan wording (data.js); every figure in it is filled from here.
+  const copy = (k, o) => esc(window.RADAR_PLAYBOOK.copy[k].replace(/\{(\w+)\}/g, (_, x) => o[x]));
+  document.getElementById('foot').innerHTML = copy('foot', { source: R.source });
 
   const checks = [
     [matching === rows.length && written.length === rows.length, `this table = board.json: ${matching}/${rows.length} rows refitted here`],
     [ordered, `ranks 1–${rows.length}, values never rise`],
     [onList === snap.watchlist.length, `watchlist ${onList}/${snap.watchlist.length}`],
     [ledgerSum === L.protocols, `ledger ${ledgerSum}/${L.protocols} protocols`],
-    [true, `fitted on ${L.comps} traded tokens, ${val.tests.filter((t) => t.kept).length - 1} of ${val.tests.length - 1} value terms kept`],
+    [![...val.tests, ...odd.tests].some((t) => t.term === 'noise' && t.kept), `fitted on ${L.comps} traded tokens, ${val.tests.filter((t) => t.kept).length - 1} of ${val.tests.length - 2} value terms kept, noise control rejected`],
   ];
   const strip = () => `<p class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'} ${t}</span>`).join('')}</p>`;
 
@@ -89,10 +91,10 @@
       ${strip()}
       <dl class="kpis">
         <div><dt>Ranked, no token yet</dt><dd>${rows.length}</dd><small>${onList} watchlist · ${rows.filter((r) => tierOf(r) === 'early').length} early · ${rows.filter((r) => tierOf(r) === 'off').length} off-list</small></div>
-        <div><dt>Value miss, held out by time</dt><dd>${times(last.wfMiss)}</dd><small>vs ${times(flat.wf)} for a flat cap/TVL multiple</small></div>
-        <div><dt>Printed range holds</dt><dd>${share(val.cover50)} · ${share(val.cover80)}</dd><small>newer tokens inside P25–P75 · P10–P90</small></div>
-        <div><dt>Launch odds, Brier</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}</dd><small>5-fold · by time, vs ${odd.baseBrier.toFixed(3)} base rate</small></div>
-        <div><dt>Worth farming at ${money(S.ticket)}</dt><dd id="kfarm">${counts()[0]}</dd><small id="kmix">${counts()[1]} marginal · ${counts()[2]} skip</small></div>
+        <div><dt>Does the price hold on newer tokens?</dt><dd>${times(last.wfMiss)}</dd><small>vs ${times(flat.wf)} for a flat cap/TVL multiple</small></div>
+        <div><dt>Is the printed range honest?</dt><dd>${share(val.cover50)} · ${share(val.cover80)}</dd><small>newer tokens inside P25–P75 · P10–P90</small></div>
+        <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}</dd><small>Brier 5-fold · by time, vs ${odd.baseBrier.toFixed(3)} base rate</small></div>
+        <div><dt>Worth farming at ${money(S.ticket)}?</dt><dd id="kfarm">${counts()[0]}</dd><small id="kmix">${counts()[1]} marginal · ${counts()[2]} skip</small></div>
       </dl>
       <div class="ledger">${parts.map(([n, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
       <p class="legend">${parts.map(([n, k, c]) => `<span><i class="${c}"></i>${n} ${k}</span>`).join('')}<a href="#/method">How it is fitted →</a></p>
@@ -116,7 +118,7 @@
         const c = counts();
         document.getElementById('kfarm').textContent = c[0];
         document.getElementById('kmix').textContent = `${c[1]} marginal · ${c[2]} skip`;
-        document.querySelector('.kpis div:last-child dt').textContent = `Worth farming at ${money(S.ticket)}`;
+        document.querySelector('.kpis div:last-child dt').textContent = `Worth farming at ${money(S.ticket)}?`;
       }
       writeQ(f); results(f);
     };
@@ -169,7 +171,7 @@
   }
 
   // ---------------------------------------------------------------- detail
-  const TERM = { base: 'Base multiple at $100M TVL', size: 'Size curve', age: 'Years listed', chains: 'Chain reach', growth: '7-day growth', category: 'Category effect' };
+  const TERM = { base: 'Base multiple at $100M TVL', size: 'Size curve', age: 'Years listed', chains: 'Chain reach', growth: '7-day growth', category: 'Category effect', noise: 'Control: random noise' };
   function detail(r) {
     tabs('');
     const p = plans.get(r.slug), b = r.band_usd, m = r.model;
@@ -181,6 +183,13 @@
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
     const x = Math.log(r.tvl_usd);
     const near = [...R.comps].sort((a, c) => Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 6);
+    // What moves it: the same fit and odds re-run on an edited record, then the same farm budget.
+    const shift = (d) => d && new Date(Date.parse(`${d}T00:00:00Z`) - 182 * 864e5).toISOString().slice(0, 10);
+    const what = [['As it is', {}], ['TVL −30%', { tvl_usd: r.tvl_usd * 0.7 }], ['7-day growth +20 pts', { change_7d: (r.change_7d ?? 0) + 20 }], ['Six more months, no token', { listed_at: shift(r.listed_at) }], ['One more chain', { chains: [...r.chains, '+'] }]].map(([t, d]) => {
+      const q = { ...r, ...d }, v = R.priceOf(q), age = r.age_days === null ? null : r.age_days + (d.listed_at ? 182 : 0);
+      const g = M.farmPlan(q, { ...vOf(r), implied: v.implied, window: M.launchWindow(age) }, S.ticket, S.share);
+      return [t, share(v.odds), money(v.implied), `${verdictChip(g.verdict)} ${signed(g.perHour)}/h`];
+    });
     const grid = md.shares.map((s) => [`${s * 100}%`, ...md.tickets.map((t) => { const g = M.farmPlan(r, vOf(r), t, s); return `<span class="${g.verdict.toLowerCase()}">${signed(g.net)}</span>`; })]);
     const prev = rows[r.rank - 2], next = rows[r.rank];
     main.innerHTML = `
@@ -189,20 +198,20 @@
         <h1>${esc(r.name)} ${flags(r)}</h1>
         <p class="facts"><span>TVL <b>${money(r.tvl_usd)}</b></span><span>7d <b class="${trend(r.change_7d)}">${pct(r.change_7d)}</b></span><span>Listed <b>${r.listed_at || 'no date'}</b></span><span>No token for <b>${span(r.age_days)}</b></span><span>Window <b>${r.launch_window}</b></span></p></div>
         <div class="big"><span>Implied value · estimate</span><b>${money(r.implied_value_usd)}</b><small>P25–P75 ${money(b.p25)} – ${money(b.p75)} · P10–P90 ${money(b.p10)} – ${money(b.p90)}</small></div></section>
-      <div class="grid2">
+      <div class="grid2"><div>
         <section class="card"><h2>How the figure is made</h2>${table('fall', ['Step', 'Factor', 'Running', 'From the snapshot'], fall)}
           <p class="note">The range is the spread of held-out misses: ${share(val.cover50)} of newer tokens fell inside P25–P75 when the older half priced them.</p></section>
+        <section class="card"><h2>Farm plan <small>${p.steps.length} steps · ${p.weeks} weeks · ${esc(p.chain)} first</small></h2>
+          <ol class="plan">${p.steps.map((s) => `<li><b class="tag">${s.tag}</b><div><p>${esc(s.do)}</p><span><b>Cost</b> ${esc(s.cost)}</span><span><b>Time</b> ${esc(s.time)}</span></div></li>`).join('')}</ol></section>
+      </div><div>
         <section class="card"><h2>Farm verdict ${verdictChip(p.verdict)} <span class="${trend(p.net)}">${signed(p.net)}</span><small>${p.reason}; pays from ${p.breakEven ? money(p.breakEven) : 'no ticket to $100K'}</small></h2>
           <dl class="tiles"><div><dt>Ticket</dt><dd>${money(S.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
           <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...md.tickets.map(money)], grid)}
+          <h3>What moves it</h3>${table('mini', ['Re-run with', 'Odds', 'Implied', 'Verdict · net/h'], what)}
           <p class="note">Drop = implied value × share × ticket ÷ (TVL + ticket). FARM needs a positive net and ${money(md.farm_per_hour)} an hour. A deposit that earns its own yield is taken to match a ${md.tbill * 100}% T-bill; idle margin, bets and bridges forgo it.</p></section>
-      </div>
-      <div class="grid2">
-        <section class="card"><h2>Farm plan <small>${p.steps.length} steps · ${p.weeks} weeks · ${esc(p.chain)} first</small></h2>
-          <ol class="plan">${p.steps.map((s) => `<li><b class="tag">${s.tag}</b><div><p>${esc(s.do)}</p><span><b>Cost</b> ${esc(s.cost)}</span><span><b>Time</b> ${esc(s.time)}</span></div></li>`).join('')}</ol></section>
         <section class="card"><h2>Nearest traded comps by TVL</h2>${table('mini', ['Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL'], near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}
           <p class="note">Neighbours are a check, not the price: the curve is fitted on all ${L.comps}. Their spread is why the range is wide.</p></section>
-      </div>`;
+      </div></div>`;
     window.scrollTo(0, 0);
   }
 
@@ -210,12 +219,12 @@
   function tokens() {
     tabs('tokens');
     const list = [...R.trading].sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || b.tvl_usd - a.tvl_usd);
-    main.innerHTML = `<section class="head"><h1>${list.length} protocols already record a token</h1><p class="lede">Off the board: their launch has happened. The value curve is fitted on the ${L.comps} marked “comp” (a market cap, and clear of the product rule).</p></section>
+    main.innerHTML = `<section class="head"><h1>${list.length} protocols already record a token</h1><p class="lede">${copy('tokens', { comps: L.comps })}</p></section>
       <div class="wrap">${table('board plain', ['Protocol', 'Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL', 'Fit'], list.map((t) => [esc(t.name), esc(t.symbol || '—'), esc(t.category || '—'), money(t.tvl_usd), t.mcap_usd ? money(t.mcap_usd) : '—', t.mcap_usd ? times(t.mcap_usd / t.tvl_usd) : '—', t.comp ? chip('comp', 'farm') : '']))}</div>`;
   }
   function aside() {
     tabs('aside');
-    main.innerHTML = `<section class="head"><h1>${R.set_aside.length} tokenless records set aside</h1><p class="lede">The watchlist's product rule at every TVL: a wrapped, staked, bridged or exchange product rides a token that already trades.</p></section>
+    main.innerHTML = `<section class="head"><h1>${R.set_aside.length} tokenless records set aside</h1><p class="lede">${copy('aside', {})}</p></section>
       <div class="wrap">${table('board plain', ['Record', 'Category', 'TVL', 'Why'], R.set_aside.map((s) => [esc(s.name), esc(s.category || '—'), money(s.tvl_usd), esc(s.reason)]))}</div>`;
   }
   function scatter() {
@@ -239,17 +248,17 @@
       <p class="lede">Implied value = value if it launches × launch odds. Both halves are fitted on this snapshot alone and every candidate term must lower a held-out error to stay. No protocol is scored by name; the only names in model.js are the house rule's exchange prefixes.</p></section>
       <div class="grid2">
         <section class="card"><h2>Value if it launches</h2>
-          <p class="note">log(cap ÷ TVL) fitted by least squares on ${L.comps} traded tokens that pass the product rule (cap ÷ TVL clamped to ${md.ratio_clamp.join('–')}). A term is kept only if it lowers the median miss both leaving each comp out and pricing the newer half from the older.</p>
+          <p class="note">${copy('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}</p>
           ${table('mini', ['Term, added in order', 'Leave-one-out', 'By time', ''], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `+ ${TERM[t.term].toLowerCase()}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')]))}
           <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${TERM[c].toLowerCase()} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${TERM[c].toLowerCase()} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. A dollar in a big pool buys a thinner slice of a token. Ranges: P25–P75 and P10–P90 of the leave-one-out misses; newer tokens landed inside ${share(val.cover50)} and ${share(val.cover80)} of the time.</p>
           ${scatter()}</section>
         <section class="card"><h2>Launch odds</h2>
-          <p class="note">Logistic fit of “records a token” on years listed for the ${odd.n} dated protocols that pass the product rule; size, 7-day growth and chain count stay only if they lower the Brier score both 5-fold and by time (older half predicting newer). As a launch curve F(age), a tokenless protocol's odds of ever launching are (F(late) − F(now)) ÷ (1 − F(now)), clamped ${share(md.odds_floor)}–${share(md.odds_cap)}. A sibling token or a parent is flagged, not priced: DefiLlama tends to give such children the family's token, which would not be a new launch.</p>
+          <p class="note">${copy('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}</p>
           ${table('mini', ['Term, added in order', '5-fold Brier', 'By time', ''], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [`+ ${TERM[t.term].toLowerCase()}`, t.brier.toFixed(4), t.time.toFixed(4), t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')])])}
           ${table('mini', ['Held-out odds, by fifth', 'Said', 'Recorded'], odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
           ${table('mini', ['Years listed', 'Protocols', 'Record a token'], odd.bins.map((b) => [b.hi > 50 ? `${b.lo}+` : `${b.lo}–${b.hi}`, b.n, share(b.share)]))}
           <h2>Farm economics</h2>
-          <p class="note">Drop = implied value × drop share (${md.shares.map((s) => `${s * 100}%`).join(', ')}) × ticket ÷ (TVL + ticket). Costs: gas by chain ($3 Ethereum, $2 Bitcoin, $1 Tron, cents elsewhere) and, for deposits that sit idle (margin, bets, bridges, payments, CDP collateral), the ${md.tbill * 100}% T-bill they forgo over the hold (13, 9 or 6 weeks for fresh, maturing and overdue); yield-bearing deposits are taken to match it. FARM: net above zero and ${money(md.farm_per_hour)} an hour; MARGINAL: net above zero; SKIP: fees eat the drop. Check it yourself: main.ts and this page call the same <b>buildRadar</b>, and the strip on the board compares every row with board.json.</p></section>
+          <p class="note">${copy('farm', { shares: md.shares.map((s) => `${s * 100}%`).join(', '), tbill: md.tbill * 100, hour: money(md.farm_per_hour) })}</p></section>
       </div>`;
   }
 
