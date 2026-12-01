@@ -91,7 +91,7 @@
     const kf = () => { const [a, b, c] = ['FARM', 'MARGINAL', 'SKIP'].map((v) => rows.filter((r) => plans.get(r.slug).verdict === v).length); return `<dt>Worth farming at ${tl(S.ticket)}?</dt><dd>${a}<small>${b} marginal · ${c} skip</small>${fn('farmPlan')}</dd>`; };
     const tc = (t) => rows.filter((r) => tierOf(r) === t).length;
     const opt = (v, t2, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(t2)}</option>`;
-    const parts = [['Ranked', L.board, 'c1'], ['Traded comps', L.comps, 'c2'], ['Other priced tokens', L.priced_other, 'c3'], ['Token, no market cap', L.token_no_cap, 'c4'], ['Set aside by rule', L.set_aside, 'c5']];
+    const own = R.set_aside.filter((s) => s.radar).length, parts = [['Ranked', L.board, 'c1'], ['Traded comps', L.comps, 'c2'], ['Other priced tokens', L.priced_other, 'c3'], ['Token, no market cap', L.token_no_cap, 'c4'], ['Set aside, house rule', L.set_aside - own, 'c5'], ['Set aside, radar rules', own, 'c6']];
     main.innerHTML = `
       <section class="head"><h1>${rows.length} protocols record no token. Here is what each launch could be worth.</h1>
       <p class="lede"><b>Implied value = value if it launches × launch odds.</b> ${copy('board', { comps: L.comps, odds: tj(['age', ...odd.cols]) })}</p></section>
