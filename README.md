@@ -33,7 +33,7 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
   - Each plan has 10 or 11 tagged steps with cost and time, from a fresh wallet and a re-check that the protocol still records no token, to the exit, the tax ledger and the budget.
   - Plans are dated from the snapshot (weekly from 2026-11-16).
   - The stop rule is the board's own 5th-percentile weekly TVL change (−15.5%).
-  - The plan wording lives in `lib/playbook.json`; every number comes from `dashboard/model.js`.
+  - The wording lives in `lib/playbook.json`; every number comes from `dashboard/model.js`, and `main.ts` refuses to write a board whose pool tickets leave their band or that shows a FARM past the stop rule.
 
 Every figure is an estimate from one snapshot, not a price or a forecast that a token will launch.
 
@@ -50,7 +50,7 @@ Node 22.18 or later, no install. Open `out/dashboard/index.html`; it works with 
 | `main.ts` | Grader entrypoint: snapshot in, `board.json`, `data.js`, dashboard, screenshots and `dossier.json` out, after checking every gate rule |
 | `dashboard/model.js` | The fits, the odds and the farm planner, shared by `main.ts` and the page |
 | `dashboard/app.js`, `style.css`, `index.html` | The board, detail, token-on-record, set-aside and method views |
-| `lib/playbook.json` | The farm plans' wording per product kind and chain, passed to the page in `data.js` |
+| `lib/playbook.json` | Every sentence the page and the plans print (plan wording per product kind and chain, verdict reasons, method prose) and the non-EVM chain list, passed to the page in `data.js` |
 | `vendor/makefun-board.ts` | make.fun's dossier library, unmodified |
 
 ---
