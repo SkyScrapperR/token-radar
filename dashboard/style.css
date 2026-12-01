@@ -96,7 +96,7 @@ td small em{color:var(--rose);font-style:normal}
 .big span,.big small{display:block;color:var(--mute);font-size:.82rem}
 .big b{display:block;font-size:2.4rem;line-height:1.1;color:var(--acc)}
 .grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.1rem;align-items:start}
-.card{padding:.85rem 1.2rem;margin-bottom:1rem}
+.card{padding:.85rem 1.2rem;margin-bottom:1rem;overflow-x:auto}
 .fall td,.fall th,.mini td,.mini th{padding:.3rem .45rem;border-bottom:1px solid var(--line);text-align:left}
 .fall th,.mini th{font-size:.74rem;color:var(--mute)}
 .fall td:nth-child(2),.fall td:nth-child(3){text-align:right;white-space:nowrap}
@@ -129,7 +129,7 @@ td small em{color:var(--rose);font-style:normal}
 @media (max-width:900px){
 .top,main,.foot{padding-left:1rem;padding-right:1rem}
 .meta{margin:0}
-.dhead,.grid2{grid-template-columns:1fr}
+.dhead,.grid2{grid-template-columns:minmax(0,1fr)}
 .big{text-align:left}
 .filters>label{width:100%}
 fieldset{flex-wrap:wrap}
