@@ -31,6 +31,7 @@
 
   // ---------------------------------------------------------------- state and shell
   const S = { ticket: md.ticket, share: md.share };
+  const tl = (t) => (t === 'pool' ? 'pool-sized tickets' : money(t));
   let plans = new Map();
   const replan = () => { plans = new Map(rows.map((r) => [r.slug, M.farmPlan(r, vOf(r), S.ticket, S.share)])); };
   replan();
@@ -94,7 +95,7 @@
         <div><dt>Does the price hold on newer tokens?</dt><dd>${times(last.wfMiss)}</dd><small>vs ${times(flat.wf)} for a flat cap/TVL multiple</small></div>
         <div><dt>Is the printed range honest?</dt><dd>${share(val.cover50)} · ${share(val.cover80)}</dd><small>newer tokens inside P25–P75 · P10–P90</small></div>
         <div><dt>Do the odds beat the base rate?</dt><dd>${odd.brier.toFixed(3)} · ${odd.time.toFixed(3)}</dd><small>Brier 5-fold · by time, vs ${odd.baseBrier.toFixed(3)} base rate</small></div>
-        <div><dt>Worth farming at ${money(S.ticket)}?</dt><dd id="kfarm">${counts()[0]}</dd><small id="kmix">${counts()[1]} marginal · ${counts()[2]} skip</small></div>
+        <div><dt>Worth farming at ${tl(S.ticket)}?</dt><dd id="kfarm">${counts()[0]}</dd><small id="kmix">${counts()[1]} marginal · ${counts()[2]} skip</small></div>
       </dl>
       <div class="ledger">${parts.map(([n, k, c]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</div>
       <p class="legend">${parts.map(([n, k, c]) => `<span><i class="${c}"></i>${n} ${k}</span>`).join('')}<a href="#/method">How it is fitted →</a></p>
@@ -104,7 +105,7 @@
         <label>Chain<select name="chain">${opt('', 'All chains', !f.chain)}${CHAINS.map(([c, n]) => opt(c, `${c} (${n})`, f.chain === c)).join('')}</select></label>
         ${seg('tier', { legend: 'Tier', list: Object.entries(TIERS) }, f.tier)}
         ${seg('verdict', { legend: 'Verdict', list: [['', 'Any'], ['FARM', 'Farm'], ['MARGINAL', 'Marginal'], ['SKIP', 'Skip']] }, f.verdict)}
-        ${seg('ticket', { legend: 'Ticket', list: md.tickets.map((x) => [x, money(x)]) }, S.ticket)}
+        ${seg('ticket', { legend: 'Ticket', list: [['pool', 'Pool'], ...md.tickets.map((x) => [x, money(x)])] }, S.ticket)}
         ${seg('share', { legend: 'Drop share', list: md.shares.map((x) => [x, `${x * 100}%`]) }, S.share)}
       </form>
       <div id="results"></div>`;
@@ -112,13 +113,13 @@
     const update = () => {
       const d = new FormData(form);
       Object.assign(f, { q: d.get('q') || '', cat: d.get('cat') || '', chain: d.get('chain') || '', tier: d.get('tier') || '', verdict: d.get('verdict') || '' });
-      const tk = +d.get('ticket'), sh = +d.get('share');
+      const tk = d.get('ticket') === 'pool' ? 'pool' : +d.get('ticket'), sh = +d.get('share');
       if (tk !== S.ticket || sh !== S.share) {
         Object.assign(S, { ticket: tk, share: sh }); replan();
         const c = counts();
         document.getElementById('kfarm').textContent = c[0];
         document.getElementById('kmix').textContent = `${c[1]} marginal · ${c[2]} skip`;
-        document.querySelector('.kpis div:last-child dt').textContent = `Worth farming at ${money(S.ticket)}?`;
+        document.querySelector('.kpis div:last-child dt').textContent = `Worth farming at ${tl(S.ticket)}?`;
       }
       writeQ(f); results(f);
     };
@@ -148,10 +149,10 @@
         <td class="num ${trend(p.perHour)}">${signed(p.perHour)}</td></tr>`;
     }).join('');
     const box = document.getElementById('results');
-    const active = [f.q && `“${esc(f.q)}”`, f.cat, f.chain && `on ${f.chain}`, f.tier && TIERS[f.tier], f.verdict && `${f.verdict.toLowerCase()} at ${money(S.ticket)}`].filter(Boolean);
+    const active = [f.q && `“${esc(f.q)}”`, f.cat, f.chain && `on ${f.chain}`, f.tier && TIERS[f.tier], f.verdict && `${f.verdict.toLowerCase()} at ${tl(S.ticket)}`].filter(Boolean);
     box.innerHTML = `<p class="count"><span><b>${list.length}</b> of ${rows.length}${active.length ? ` · ${active.join(' · ')}` : ''} · sorted by ${COLS.find((c) => c[0] === f.sort)[1].toLowerCase()} · ${money(list.reduce((s, r) => s + r.implied_value_usd, 0))} implied</span>
-      <span>Plan at ${money(S.ticket)}, ${S.share * 100}% drop share · <button type="button" data-x="csv">CSV</button> <button type="button" data-x="json">JSON</button>${active.length || f.sort !== 'rank' ? ' · <a href="#/">Reset</a>' : ''}</span></p>
-      <p class="best">Best farms now at ${money(S.ticket)}: ${[...rows].sort((a, b) => plans.get(b.slug).perHour - plans.get(a.slug).perHour).slice(0, 4).map((r) => `<a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a> ${signed(plans.get(r.slug).perHour)}/h`).join(' · ')}</p>
+      <span>Plan at ${tl(S.ticket)}, ${S.share * 100}% drop share · <button type="button" data-x="csv">CSV</button> <button type="button" data-x="json">JSON</button>${active.length || f.sort !== 'rank' ? ' · <a href="#/">Reset</a>' : ''}</span></p>
+      <p class="best">Best farms now at ${tl(S.ticket)}: ${[...rows].sort((a, b) => plans.get(b.slug).perHour - plans.get(a.slug).perHour).slice(0, 4).map((r) => `<a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a> ${signed(plans.get(r.slug).perHour)}/h`).join(' · ')}</p>
       <div class="wrap"><table class="board"><thead><tr>${head}</tr></thead><tbody>${body || '<tr><td colspan="10" class="empty">No protocol matches.</td></tr>'}</tbody></table></div>`;
     box.querySelectorAll('th button').forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.sort;
@@ -206,7 +207,7 @@
           <ol class="plan">${p.steps.map((s) => `<li><b class="tag">${s.tag}</b><div><p>${esc(s.do)}</p><span><b>Cost</b> ${esc(s.cost)}</span><span><b>Time</b> ${esc(s.time)}</span></div></li>`).join('')}</ol></section>
       </div><div>
         <section class="card"><h2>Farm verdict ${verdictChip(p.verdict)} <span class="${trend(p.net)}">${signed(p.net)}</span><small>${p.reason}; pays from ${p.breakEven ? money(p.breakEven) : 'no ticket to $100K'}</small></h2>
-          <dl class="tiles"><div><dt>Ticket</dt><dd>${money(S.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
+          <dl class="tiles"><div><dt>Ticket</dt><dd>${money(p.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
           <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...md.tickets.map(money)], grid)}
           <h3>What moves it</h3>${table('mini', ['Re-run with', 'Odds', 'Implied', 'Verdict · net/h'], what)}
           <p class="note">Drop = implied value × share × ticket ÷ (TVL + ticket). FARM needs a positive net and ${money(md.farm_per_hour)} an hour. A deposit that earns its own yield is taken to match a ${md.tbill * 100}% T-bill; idle margin, bets and bridges forgo it.</p></section>
@@ -256,6 +257,7 @@
         <section class="card"><h2>Launch odds</h2>
           <p class="note">${copy('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}</p>
           ${table('mini', ['Term, added in order', '5-fold Brier', 'By time', ''], [['base rate', odd.baseBrier.toFixed(4), '—', 'baseline'], ...odd.tests.map((t) => [`+ ${TERM[t.term].toLowerCase()}`, t.brier.toFixed(4), t.time.toFixed(4), t.kept ? chip('kept', 'farm') : chip('not kept', 'skip')])])}
+          <p class="note">Kept log-odds weights, bootstrap s.e. over ${md.boot} refits: ${['age', ...odd.cols].map((t, i) => `${TERM[t].toLowerCase()} ${odd.w[i + 1].toFixed(2)} ±${odd.sd[i + 1].toFixed(2)}`).join(', ')}.</p>
           ${table('mini', ['Held-out odds, by fifth', 'Said', 'Recorded'], odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
           ${table('mini', ['Years listed', 'Protocols', 'Record a token'], odd.bins.map((b) => [b.hi > 50 ? `${b.lo}+` : `${b.lo}–${b.hi}`, b.n, share(b.share)]))}
           <h2>Farm economics</h2>

@@ -11,14 +11,15 @@
 
   /** Stated assumptions (not fitted): the page prints every one. */
   const MODEL = {
-    version: 'fitted-v4',
+    version: 'fitted-v5',
     ratio_clamp: [0.002, 50], // a comp's cap / TVL is clamped here before it is fitted
     cat_shrink: 8, // a category effect is shrunk as if 8 more comps sat at zero
     growth_cap: 30, // 7-day change counted within +-30%
     odds_floor: 0.05, odds_cap: 0.95,
     boot: 200, seed: 20261114, // bootstrap refits and their fixed seed
     stop_q: 0.05, // the stop rule: a week worse than 95% of this board's weekly TVL changes
-    ticket: 5000, tickets: [1000, 5000, 25000],
+    ticket: 'pool', tickets: [1000, 5000, 25000], // 'pool': 0.02% of the protocol's TVL, kept within $1,000-$50,000
+    pool_share: 0.0002,
     share: 0.05, shares: [0.025, 0.05, 0.1], // part of the implied value assumed to go to depositors
     tbill: 0.04, // what the ticket would earn risk-free instead
     farm_per_hour: 25, // FARM needs a positive net and at least this much an hour
@@ -193,6 +194,9 @@
       return { n: b.length, said: b.reduce((s, x) => s + x[0], 0) / b.length, saw: b.reduce((s, x) => s + x[1], 0) / b.length };
     });
     const d = design(cols), w = logistic(pop.map((r) => ({ x: d(r), y: r.y })));
+    // Bootstrap the kept odds terms as the value's are: refit on resampled peers, report each weight's spread.
+    const next = rng(MODEL.seed + 1), ws = Array.from({ length: MODEL.boot }, () => logistic(pop.map(() => pop[Math.floor(next() * pop.length)]).map((r) => ({ x: d(r), y: r.y }))));
+    const sd = w.map((_, j) => { const m = ws.reduce((s, x) => s + x[j], 0) / ws.length; return Math.sqrt(ws.reduce((s, x) => s + (x[j] - m) ** 2, 0) / (ws.length - 1)); });
     const late = quantile(pop.map((r) => r.f.age), 0.95);
     const F = (f) => sigmoid(d({ f }).reduce((t, x, i) => t + x * w[i], 0));
     const odds = (f) => {
@@ -203,7 +207,7 @@
       const b = pop.filter((r) => r.years >= lo && r.years < hi);
       return { lo, hi, n: b.length, share: b.reduce((s, r) => s + r.y, 0) / b.length };
     });
-    return { w, cols, tests, odds, F, bins, calib, brier: best.brier, time: best.time, baseBrier, base, n: pop.length };
+    return { w, sd, cols, tests, odds, F, bins, calib, brier: best.brier, time: best.time, baseBrier, base, n: pop.length };
   }
 
   /** Seeded generator (mulberry32), so Node and the browser draw the same resamples. */
@@ -255,7 +259,9 @@
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 
   /** Tagged, costed steps for a ticket and drop share; drop = implied x share x ticket / (TVL + ticket), net = drop - gas - T-bill forgone. */
-  function farmPlan(p, v, ticket = MODEL.ticket, share = MODEL.share) {
+  function farmPlan(p, v, size = MODEL.ticket, share = MODEL.share) {
+    // A pool-sized ticket buys the same slice of every pool; a fixed ticket buys a thinner slice of a big one.
+    const ticket = size === 'pool' ? clamp(Math.round((p.tvl_usd * MODEL.pool_share) / 100) * 100, 1000, 50000) : size;
     const kind = BOOK.kinds[p.category] ?? 'vault', play = BOOK.plays[kind], coreTx = play.tx, weekTx = play.weekTx;
     const n = p.name, c = p.chains[0] ?? 'its main chain', g = gasPerTx(c), D = usd(ticket);
     const words = (s) => fill(s, { n, own: own(n), c, D, gas: cents(gas * 1.25), tvl: short(p.tvl_usd) });
