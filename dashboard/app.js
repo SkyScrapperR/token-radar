@@ -145,7 +145,7 @@
         <td class="c-odds"><b>${share(r.launch_odds)}</b><span class="meter"><i style="width:${share(r.launch_odds)}"></i></span></td>
         <td class="num">${money(r.value_if_launch_usd)}</td>
         <td class="c-value"><b>${money(r.implied_value_usd)}</b><span class="band"><i style="left:${w(b.p25)}%;width:${(w(b.p75) - w(b.p25)).toFixed(1)}%"></i><em style="left:${w(r.implied_value_usd)}%"></em></span><small>${money(b.p25)} – ${money(b.p75)}</small></td>
-        <td class="c-net">${verdictChip(p.verdict)} <b class="${trend(p.net)}">${signed(p.net)}</b><small>drop ${signed(p.drop)} · costs ${money(p.gas + p.opp)}</small></td>
+        <td class="c-net">${verdictChip(p.verdict)} <b class="${trend(p.net)}">${signed(p.net)}</b><small>${money(p.ticket)} in: drop ${signed(p.drop)} · costs ${money(p.gas + p.opp)}</small></td>
         <td class="num ${trend(p.perHour)}">${signed(p.perHour)}</td></tr>`;
     }).join('');
     const box = document.getElementById('results');
@@ -160,7 +160,7 @@
     }));
     box.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => {
       // Export exactly the rows on screen, from memory: a local file, no network.
-      const out = list.map((r) => { const p = plans.get(r.slug); return { rank: r.rank, slug: r.slug, name: r.name, tvl_usd: r.tvl_usd, launch_odds: r.launch_odds, value_if_launch_usd: r.value_if_launch_usd, implied_value_usd: r.implied_value_usd, verdict: p.verdict, net_usd: +p.net.toFixed(2) }; });
+      const out = list.map((r) => { const p = plans.get(r.slug); return { rank: r.rank, slug: r.slug, name: r.name, tvl_usd: r.tvl_usd, launch_odds: r.launch_odds, value_if_launch_usd: r.value_if_launch_usd, implied_value_usd: r.implied_value_usd, verdict: p.verdict, ticket_usd: p.ticket, net_usd: +p.net.toFixed(2) }; });
       if (!out.length) return;
       const csv = b.dataset.x === 'csv';
       const text = csv ? [Object.keys(out[0]), ...out.map(Object.values)].map((r) => r.map((v) => JSON.stringify(v)).join(',')).join('\n') : JSON.stringify(out, null, 1);
@@ -174,10 +174,10 @@
 
   // ---------------------------------------------------------------- detail
   const TERM = window.RADAR_PLAYBOOK.terms;
-  // A farm book: FARM verdicts by net per hour, each at its own ticket, until the budget is spent.
+  // A farm book: FARM verdicts by net per dollar, each at its own ticket, until the budget is spent.
   function book(B) {
     let left = B;
-    const pick = rows.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].perHour - a[1].perHour).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);
+    const pick = rows.map((r) => [r, plans.get(r.slug)]).filter(([, p]) => p.verdict === 'FARM').sort((a, b) => b[1].net / b[1].ticket - a[1].net / a[1].ticket).filter(([, p]) => p.ticket <= left && (left -= p.ticket) >= 0);
     if (!pick.length) return `<p class="best">No farm clears ${money(md.farm_per_hour)} an hour at ${tl(S.ticket)}.</p>`;
     const net = pick.reduce((s, [, p]) => s + p.net, 0), h = pick.reduce((s, [, p]) => s + p.hours, 0);
     return `<p class="best" title="${copy('book', { budget: money(B) })}">A ${money(B)} book at ${tl(S.ticket)}: ${pick.slice(0, 4).map(([r, p]) => `<a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a> ${money(p.ticket)}`).join(' · ')}${pick.length > 4 ? ` +${pick.length - 4} more` : ''} → <b class="up">${signed(net)}</b> net for ${h.toFixed(0)} h hands-on (${signed(net / h)}/h), ${money(B - left)} deployed</p>`;
@@ -188,9 +188,9 @@
     let run = r.tvl_usd;
     const fall = [['TVL', '', money(run), `DefiLlama, ${R.as_of}`]];
     for (const [t, x] of m.parts) { run *= Math.exp(x); fall.push([`× ${TERM[t]}`, times(Math.exp(x)), money(run), t === 'base' ? `fitted intercept over ${L.comps} traded tokens` : t === 'size' ? `TVL ${money(r.tvl_usd)} against $100M` : t === 'age' ? `${span(r.age_days)} listed${r.age_days === null ? ' (median assumed)' : ''}` : t === 'chains' ? `${r.chains.length} chain${r.chains.length > 1 ? 's' : ''}` : '']); }
-    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)}: failed the held-out tests, so it sizes the farm pool instead`]);
+    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)}; failed held-out tests, sizes the farm pool`]);
     fall.push(['= Value if it launches', '', `<b>${money(r.value_if_launch_usd)}</b>`, 'what the fit says a token would trade at']);
-    fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `peers' record by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record ? '; family flagged, not priced' : ''}`]);
+    fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `by ${odd.cols.reduce((s, t) => `${s}, ${TERM[t].toLowerCase()}`, 'years listed')}${m.family_token || m.parent_on_record ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
     const x = Math.log(r.tvl_usd);
     const near = [...R.comps].sort((a, c) => Math.abs(Math.log(a.p.tvl_usd) - x) - Math.abs(Math.log(c.p.tvl_usd) - x)).slice(0, 5);
@@ -201,23 +201,23 @@
       const g = M.farmPlan(q, { ...vOf(r), implied: v.implied, window: M.launchWindow(age) }, S.ticket, S.share);
       return [t, share(v.odds), money(v.implied), `${verdictChip(g.verdict)} ${signed(g.perHour)}/h`];
     });
-    const grid = md.shares.map((s) => [`${s * 100}%`, ...md.tickets.map((t) => { const g = M.farmPlan(r, vOf(r), t, s); return `<span class="${g.verdict.toLowerCase()}">${signed(g.net)}</span>`; })]);
+    const tks = [...new Set([...md.tickets, p.ticket])].sort((a, c) => a - c);
+    const grid = md.shares.map((s) => [`${s * 100}%`, ...tks.map((t) => { const g = M.farmPlan(r, vOf(r), t, s); return `<span class="${g.verdict.toLowerCase()}">${signed(g.net)}</span>`; })]);
     const prev = rows[r.rank - 2], next = rows[r.rank];
     main.innerHTML = `
       <nav class="crumbs"><a href="#/">← Board</a><span>${prev ? `<a href="#/p/${encodeURIComponent(prev.slug)}">‹ #${prev.rank} ${esc(prev.name)}</a>` : ''}${next ? `<a href="#/p/${encodeURIComponent(next.slug)}">#${next.rank} ${esc(next.name)} ›</a>` : ''}</span></nav>
       <section class="dhead"><div><p class="sub">#${r.rank} of ${rows.length} by implied value (rank ${r.rank_range.join('–')} across ${md.boot} refits) · ${esc(r.category || 'Uncategorised')} · ${r.chains.map(esc).join(', ')}</p>
         <h1>${esc(r.name)} ${flags(r)}</h1>
         <p class="facts"><span>TVL <b>${money(r.tvl_usd)}</b></span><span>7d <b class="${trend(r.change_7d)}">${pct(r.change_7d)}</b></span><span>Listed <b>${r.listed_at || 'no date'}</b></span><span>No token for <b>${span(r.age_days)}</b></span><span>Window <b>${r.launch_window}</b></span></p></div>
-        <div class="big"><span>Implied value · estimate</span><b>${money(r.implied_value_usd)}</b><small>P25–P75 ${money(b.p25)} – ${money(b.p75)} · P10–P90 ${money(b.p10)} – ${money(b.p90)}</small></div></section>
+        <div class="big"><span>Implied value · estimate</span><b>${money(r.implied_value_usd)}</b><small>P25–P75 ${money(b.p25)} – ${money(b.p75)} · P10–P90 ${money(b.p10)} – ${money(b.p90)}<br>${share(val.cover50)} of newer tokens landed in P25–P75 when held out</small></div></section>
       <div class="grid2"><div>
-        <section class="card"><h2>How the figure is made</h2>${table('fall', ['Step', 'Factor', 'Running', 'From the snapshot'], fall)}
-          <p class="note">The range is the spread of held-out misses: ${share(val.cover50)} of newer tokens fell inside P25–P75 when the older half priced them.</p></section>
+        <section class="card"><h2>How the figure is made</h2>${table('fall', ['Step', 'Factor', 'Running', 'From the snapshot'], fall)}</section>
         <section class="card"><h2>Farm plan <small>${p.steps.length} steps · ${p.weeks} weeks · ${esc(p.chain)} first</small></h2>
           <ol class="plan">${p.steps.map((s) => `<li><b class="tag">${s.tag}</b><div><p>${esc(s.do)}</p><span><b>Cost</b> ${esc(s.cost)}</span><span><b>Time</b> ${esc(s.time)}</span></div></li>`).join('')}</ol></section>
       </div><div>
         <section class="card"><h2>Farm verdict ${verdictChip(p.verdict)} <span class="${trend(p.net)}">${signed(p.net)}</span><small>${p.reason}; pays from ${p.breakEven ? money(p.breakEven) : 'no ticket to $100K'}</small></h2>
           <dl class="tiles"><div><dt>Ticket</dt><dd>${money(p.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
-          <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...md.tickets.map(money)], grid)}
+          <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...tks.map(money)], grid)}
           <h3>What moves it</h3>${table('mini', ['Re-run with', 'Odds', 'Implied', 'Verdict · net/h'], what)}
           <p class="note">${copy('drop', { hour: money(md.farm_per_hour), tbill: md.tbill * 100 })}</p></section>
         <section class="card"><h2>Nearest traded comps by TVL</h2>${table('mini', ['Token', 'Category', 'TVL', 'Market cap', 'Cap ÷ TVL'], near.map((c) => [`${esc(c.p.name)} <small>${esc(c.p.symbol || '')}</small>`, esc(c.p.category || '—'), money(c.p.tvl_usd), money(c.p.mcap_usd), times(c.p.mcap_usd / c.p.tvl_usd)]))}${scatter(r)}</section>

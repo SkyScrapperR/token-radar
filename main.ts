@@ -133,6 +133,11 @@ const snapshot = readSnapshot(inputFile);
 const playbook = JSON.parse(readFileSync(join(here, 'lib', 'playbook.json'), 'utf8'));
 const radar = Radar.buildRadar(snapshot, playbook);
 const problems = gateProblems(radar.rows, snapshot);
+// The farm rules the verdicts rest on: a pool ticket stays in its band, and no FARM has already broken the stop rule.
+for (const r of radar.rows as { slug: string; change_7d: number | null; farm: { verdict: string; ticket_usd: number } }[]) {
+  if (radar.model.ticket === 'pool' && (r.farm.ticket_usd < 5000 || r.farm.ticket_usd > 50000)) problems.push(`${r.slug}: pool ticket ${r.farm.ticket_usd}`);
+  if (r.farm.verdict === 'FARM' && r.change_7d !== null && r.change_7d / 100 <= radar.stop) problems.push(`${r.slug}: FARM past the stop rule`);
+}
 if (problems.length > 0) fail(`the board would be refused:\n  ${problems.slice(0, 10).join('\n  ')}`);
 
 mkdirSync(out, { recursive: true });

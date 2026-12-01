@@ -24,9 +24,9 @@ A token launch radar for make.fun's [Build the best token launch radar](https://
   - a calibration table compares the held-out odds with what the peers record.
 - **Farm verdict:** modelled drop = implied value × drop share × ticket ÷ (pool + ticket), minus gas by chain and, for idle deposits, a 4% T-bill.
   - The pool is TVL carried one more week at its 7-day pace (within ±30%): a fast-growing pool dilutes your slice. This is where 7-day growth counts, having failed the held-out tests as a price term; each detail waterfall shows it at ×1.00 with that reason.
-  - At $5,000 and a 5% share: 42 FARM, 124 MARGINAL, 32 SKIP, each with its reason and the smallest ticket that pays. Tickets of $1,000, $25,000 or pool-sized (0.02% of TVL, $1,000–$50,000) are one click away.
-  - A $100K book on the board spreads the budget over the farms that pay best per hour: at $5,000 tickets, 20 farms net +$3,809 for 94 hands-on hours.
-  - A protocol whose last week already broke the stop rule is never FARM (7 are held back), since the plan would exit on day one.
+  - The ticket is sized to the pool: 0.02% of TVL, kept within $5,000–$50,000, so a $2B vault is farmed with a slice that can matter and a $5M pool still gets a usable one. At that size and a 5% share: 71 FARM, 115 MARGINAL, 12 SKIP, each with its reason and the smallest ticket that pays. Fixed $1,000, $5,000 and $25,000 tickets are one click away (at a flat $5,000, 42 FARM).
+  - A $100K book on the board spreads the budget over the FARM verdicts, best net per dollar first: 20 farms net +$3,848 for 97 hands-on hours.
+  - A protocol whose last week already broke the stop rule is never FARM (9 are held back), since the plan would exit on day one.
   - Each plan has 10 or 11 tagged steps with cost and time, from a fresh wallet and a re-check that the protocol still records no token, to the exit, the tax ledger and the budget.
   - Plans are dated from the snapshot (weekly from 2026-11-16).
   - The stop rule is the board's own 5th-percentile weekly TVL change (−15.5%).

@@ -18,7 +18,7 @@
     odds_floor: 0.05, odds_cap: 0.95,
     boot: 200, seed: 20261114, // bootstrap refits and their fixed seed
     stop_q: 0.05, // the stop rule: a week worse than 95% of this board's weekly TVL changes
-    ticket: 5000, tickets: [1000, 5000, 25000], // or 'pool': 0.02% of TVL, kept within $1,000-$50,000
+    ticket: 'pool', tickets: [1000, 5000, 25000], // 'pool': 0.02% of TVL, kept within $5,000-$50,000
     pool_share: 0.0002,
     share: 0.05, shares: [0.025, 0.05, 0.1], // part of the implied value assumed to go to depositors
     tbill: 0.04, // what the ticket would earn risk-free instead
@@ -259,7 +259,7 @@
 
   /** Tagged, costed steps; net = drop - gas - T-bill forgone. */
   function farmPlan(p, v, size = MODEL.ticket, share = MODEL.share) {
-    const ticket = size === 'pool' ? clamp(Math.round((p.tvl_usd * MODEL.pool_share) / 100) * 100, 1000, 50000) : size;
+    const ticket = size === 'pool' ? clamp(Math.round((p.tvl_usd * MODEL.pool_share) / 100) * 100, 5000, 50000) : size;
     const kind = BOOK.kinds[p.category] ?? 'vault', play = BOOK.plays[kind], coreTx = play.tx, weekTx = play.weekTx;
     const n = p.name, c = p.chains[0] ?? 'its main chain', g = gasPerTx(c), D = usd(ticket);
     const words = (s) => fill(s, { n, own: own(n), c, D, gas: cents(gas * 1.25), tvl: short(p.tvl_usd) });
