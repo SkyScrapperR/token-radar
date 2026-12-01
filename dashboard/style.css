@@ -62,12 +62,13 @@ fieldset{border:0;padding:0;margin:0;display:flex}
 /* the board */
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
-.board th{text-align:left;font-size:.76rem;color:var(--mute);font-weight:650;padding:.5rem .6rem;background:var(--sunk);border-bottom:1px solid var(--line2);white-space:nowrap}
+.board th{text-align:left;font-size:.76rem;color:var(--mute);font-weight:650;padding:.5rem;background:var(--sunk);border-bottom:1px solid var(--line2);white-space:nowrap}
 .board th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .board th i{font-style:normal;opacity:.5;margin-left:.25rem}
 .board th[aria-sort]{color:var(--ink)}
-.board td{padding:.5rem .6rem;border-bottom:1px solid var(--line)}
+.board td{padding:.5rem;border-bottom:1px solid var(--line)}
 .board tbody tr:hover td{background:var(--sunk)}
+.board tr.f td:first-child{box-shadow:inset 3px 0 var(--up)}
 .board tr[data-slug]{cursor:pointer}
 td small{display:block;color:var(--mute);font-size:.78rem;white-space:nowrap}
 .num{text-align:right}

@@ -28,6 +28,7 @@
     "check": "Before any deposit, confirm on DefiLlama that {n} still records no token and that its TVL is still near {tvl}; if a token now shows, stop: the launch this plan farms has happened.",
     "record": "Keep a ledger of every deposit, claim and withdrawal with its date, hash and dollar value; a drop is usually taxable at its value on the day it arrives."
   },
+  "how": { "vault": "Vault deposit", "lend": "Supply + borrow", "cdp": "CDP mint", "mint": "Mint + stake", "rwa": "KYC + subscribe", "dex": "LP + swaps", "perp": "Maker trades", "predict": "Small bets", "chain": "Bridge + use", "stake": "Stake", "cover": "Cover pool", "pay": "Payments", "bridge": "Bridge loops" },
   "terms": { "base": "Base multiple at $100M TVL", "size": "Size curve", "age": "Years listed", "chains": "Chain reach", "growth": "7-day growth", "category": "Category effect", "noise": "Control: random noise" },
   "copy": {
     "drop": "Drop = implied value × share × ticket ÷ (pool + ticket), the pool being TVL carried one more week at its 7-day pace (within ±30%). FARM needs a positive net and {hour} an hour. A deposit that earns its own yield is taken to match a {tbill}% T-bill; idle margin, bets and bridges forgo it.",

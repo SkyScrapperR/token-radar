@@ -1,4 +1,4 @@
-// Token Launch Radar v2, the page. It refits the whole radar from the sealed snapshot in data.js with
+// Token Launch Radar, the page. It refits the whole radar from the sealed snapshot in data.js with
 // model.js (the function main.ts ran to write board.json), checks every rank and implied value against
 // board.json, and renders the board, a detail view per protocol, the token and set-aside lists and the method.
 (function () {
@@ -13,7 +13,7 @@
   const onList = rows.filter((r) => r.on_watchlist).length, L = R.ledger;
   const ledgerSum = L.board + L.comps + L.priced_other + L.token_no_cap + L.set_aside;
 
-  // ---------------------------------------------------------------- formatting
+  // formatting
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const money = (x) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `$${Math.round(x / 1e3)}K` : `$${Math.round(x).toLocaleString('en-US')}`);
   const signed = (x) => `${x < 0 ? '−' : '+'}$${Math.abs(x) < 100 ? Math.abs(x).toFixed(2) : Math.round(Math.abs(x)).toLocaleString('en-US')}`;
@@ -26,10 +26,10 @@
   const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`;
   const verdictChip = (v) => chip(v, v.toLowerCase());
   const flags = (r) => (r.on_watchlist ? chip('Watchlist', 'watch') : r.tvl_usd < R.floor_usd ? chip('Early', 'early') : '') +
-    (r.model.family_token ? chip(`Sibling ${esc(r.model.family_token.symbol)}`, 'warn') : '') + (r.model.parent_on_record ? chip('Parent on record', 'warn') : '');
+    (r.model.family_token ? chip(`Sibling ${esc(r.model.family_token.symbol)}`, 'warn') : '') + (r.model.parent_on_record ? chip('Parent token', 'warn') : '');
   const vOf = (r) => ({ implied: r.implied_value_usd, window: r.launch_window, family: r.model.family_token, parent: r.model.parent_on_record, stop: R.stop, start: R.start });
 
-  // ---------------------------------------------------------------- state and shell
+  // state and shell
   const S = { ticket: md.ticket, share: md.share };
   const tl = (t) => (t === 'pool' ? 'pool-sized tickets' : money(t));
   let plans = new Map();
@@ -51,7 +51,7 @@
   ];
   const strip = () => `<p class="checks">${checks.map(([ok, t]) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'} ${t}</span>`).join('')}</p>`;
 
-  // ---------------------------------------------------------------- board
+  // board
   const SORTS = {
     rank: [(r) => r.rank, 1], name: [(r) => r.name.toLowerCase(), 1], tvl: [(r) => r.tvl_usd, -1], d7: [(r) => r.change_7d ?? -999, -1],
     age: [(r) => r.age_days ?? -1, -1], odds: [(r) => r.launch_odds, -1], ifl: [(r) => r.value_if_launch_usd, -1], value: [(r) => r.implied_value_usd, -1],
@@ -138,7 +138,7 @@
     const head = COLS.map(([k, t]) => `<th class="c-${k}"${f.sort === k ? ` aria-sort="${f.dir === 1 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${k}">${t}<i>${f.sort === k ? (f.dir === 1 ? '▲' : '▼') : '↕'}</i></button></th>`).join('');
     const body = list.map((r) => {
       const p = plans.get(r.slug), b = r.band_usd, w = (x) => Math.min(100, (100 * Math.sqrt(x / top))).toFixed(1);
-      return `<tr data-slug="${esc(r.slug)}">
+      return `<tr data-slug="${esc(r.slug)}"${p.verdict === 'FARM' ? ' class="f"' : ''}>
         <td class="c-rank">${r.rank}<small>${r.rank_range.join('–')}</small></td>
         <td class="c-name"><a href="#/p/${encodeURIComponent(r.slug)}">${esc(r.name)}</a>${flags(r)}<small>${esc(r.category || 'Uncategorised')} · ${esc(r.chains[0] || '—')}${r.chains.length > 1 ? ` +${r.chains.length - 1}` : ''}</small></td>
         <td class="num">${money(r.tvl_usd)}</td><td class="num ${trend(r.change_7d)}">${pct(r.change_7d)}</td><td class="num">${span(r.age_days)}</td>
@@ -146,7 +146,7 @@
         <td class="num">${money(r.value_if_launch_usd)}</td>
         <td class="c-value"><b>${money(r.implied_value_usd)}</b><span class="band"><i style="left:${w(b.p25)}%;width:${(w(b.p75) - w(b.p25)).toFixed(1)}%"></i><em style="left:${w(r.implied_value_usd)}%"></em></span><small>${money(b.p25)} – ${money(b.p75)}</small></td>
         <td class="c-net">${verdictChip(p.verdict)} <b class="${trend(p.net)}">${signed(p.net)}</b><small>${money(p.ticket)} in: drop ${signed(p.drop)} · costs ${money(p.gas + p.opp)}</small></td>
-        <td class="num ${trend(p.perHour)}">${signed(p.perHour)}</td></tr>`;
+        <td class="num ${trend(p.perHour)}">${signed(p.perHour)}<small>${HOW[p.kind]} · ${p.weeks} wk · ${p.hours.toFixed(1)} h</small></td></tr>`;
     }).join('');
     const box = document.getElementById('results');
     const active = [f.q && `“${esc(f.q)}”`, f.cat, f.chain && `on ${f.chain}`, f.tier && TIERS[f.tier], f.verdict && `${f.verdict.toLowerCase()} at ${tl(S.ticket)}`].filter(Boolean);
@@ -172,8 +172,8 @@
     box.querySelectorAll('tr[data-slug]').forEach((tr) => tr.addEventListener('click', (e) => { if (!e.target.closest('a')) location.hash = `#/p/${encodeURIComponent(tr.dataset.slug)}`; }));
   }
 
-  // ---------------------------------------------------------------- detail
-  const TERM = window.RADAR_PLAYBOOK.terms;
+  // detail
+  const TERM = window.RADAR_PLAYBOOK.terms, HOW = window.RADAR_PLAYBOOK.how;
   // A farm book: FARM verdicts by net per dollar, each at its own ticket, until the budget is spent.
   function book(B) {
     let left = B;
@@ -225,7 +225,7 @@
     window.scrollTo(0, 0);
   }
 
-  // ---------------------------------------------------------------- lists and method
+  // lists and method
   function tokens() {
     tabs('tokens');
     const list = [...R.trading].sort((a, b) => (b.mcap_usd ?? 0) - (a.mcap_usd ?? 0) || b.tvl_usd - a.tvl_usd);
@@ -274,7 +274,7 @@
       </div>`;
   }
 
-  // ---------------------------------------------------------------- routing
+  // routing
   function route() {
     const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
     const parts = path.split('/'), slug = parts[0] === 'p' ? decodeURIComponent(parts[1] || '') : '';

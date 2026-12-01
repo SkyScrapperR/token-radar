@@ -236,7 +236,7 @@
     return { sd, range: ranks.map((r) => [Math.round(quantile(r, 0.1)), Math.round(quantile(r, 0.9))]) };
   }
 
-  // ---------------------------------------------------------------- farm plans and their economics
+  // farm plans and their economics
 
   // Chains a board row starts on that need their own wallet; every other is taken to be EVM-compatible.
   const NON_EVM = /^(Stellar|Sui|Aptos|Provenance|Ripple|Algorand|Bittensor|Tron|Noble|Strato|XION|Canton|Qubic|Stacks|Starknet|Bifrost Network|Proton|Near|TON|Cardano)$/;
@@ -302,7 +302,7 @@
   }
   const stepText = (s) => `${s.tag}: ${s.do} Cost: ${s.cost}. Time: ${s.time}.`;
 
-  // ---------------------------------------------------------------- the radar
+  // the radar
 
   function buildRadar(snapshot, playbook) {
     BOOK = playbook;
