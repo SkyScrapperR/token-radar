@@ -17,12 +17,12 @@
 
   // formatting
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const money = (x) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `$${Math.round(x / 1e3)}K` : `$${Math.round(x).toLocaleString('en-US')}`);
+  const money = (x) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `$${Math.round(x / 1e3)}K` : x < 100 && x % 1 ? `$${x.toFixed(2)}` : `$${Math.round(x).toLocaleString('en-US')}`);
   const signed = (x) => `${x < 0 ? '−' : '+'}$${Math.abs(x) < 100 ? Math.abs(x).toFixed(2) : Math.round(Math.abs(x)).toLocaleString('en-US')}`;
   const pct = (x) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(1)}%`);
   const trend = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : '');
   const share = (x) => `${Math.round(x * 100)}%`;
-  const times = (x) => `×${x < 1 ? x.toPrecision(2) : x < 10 ? x.toFixed(2) : x.toFixed(1)}`;
+  const f2 = (x) => x.toFixed(2).replace('-', '−'), times = (x) => `×${x < 1 ? x.toPrecision(2) : x < 10 ? x.toFixed(2) : x.toFixed(1)}`;
   const span = (d) => (d === null ? 'undated' : d < 60 ? `${d} d` : d < 730 ? `${Math.round(d / 30.44)} mo` : `${(d / 365.25).toFixed(1)} y`);
   const table = (cls, head, body) => `<table class="${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const chip = (t, cls) => `<span class="chip ${cls}">${t}</span>`, fn = (...n) => `<code>${n.join('() · ')}()</code>`;
@@ -181,7 +181,7 @@
     let run = r.tvl_usd;
     const fall = [['TVL', '', money(run), `DefiLlama, ${R.as_of}`]];
     for (const [t, x] of m.parts) { run *= Math.exp(x); fall.push([`× ${TERM[t]}`, times(Math.exp(x)), money(run), t === 'base' ? `fitted intercept over ${L.comps} traded tokens` : t === 'size' ? `TVL ${money(r.tvl_usd)} against $100M` : t === 'age' ? `${span(r.age_days)} listed${r.age_days === null ? ' (median assumed)' : ''}` : t === 'chains' ? `${r.chains.length} chain${r.chains.length > 1 ? 's' : ''}` : '']); }
-    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)} moves odds ${share(R.priceOf({ ...r, change_7d: 0 }).odds)} → ${share(r.launch_odds)} and the pool`]);
+    if (!val.fit.cols.includes('growth')) fall.push([`× ${TERM.growth}`, '×1.00', money(run), `${pct(r.change_7d)} moves odds ${share(R.priceOf({ ...r, change_7d: 0 }).launchOdds)} → ${share(r.launch_odds)} and the pool`]);
     fall.push(['= Value if it launches', '', `<b>${money(r.value_if_launch_usd)}</b>`, 'what the fit says a token would trade at']);
     fall.push(['× Launch odds', share(r.launch_odds), money(r.implied_value_usd), `by ${tj(['age', ...odd.cols])}${m.family_token || m.parent_on_record || m.chain_module ? '; family flagged, not priced' : ''}`]);
     fall.push(['= Implied value', '', `<b class="hi">${money(r.implied_value_usd)}</b>`, `exactly ${r.implied_value_usd.toLocaleString('en-US')} in board.json`]);
@@ -192,7 +192,7 @@
     const what = [['As it is', {}], ['TVL −30%', { tvl_usd: r.tvl_usd * 0.7 }], ['7-day growth +20 pts', { change_7d: (r.change_7d ?? 0) + 20 }], ['Six more months, no token', { listed_at: shift(r.listed_at) }], ['One more chain', { chains: [...r.chains, '+'] }]].map(([t, d]) => {
       const q = { ...r, ...d }, v = R.priceOf(q), age = r.age_days === null ? null : r.age_days + (d.listed_at ? 182 : 0);
       const g = M.farmPlan(q, { ...vOf(r), implied: v.implied, window: M.launchWindow(age) }, S.ticket, S.share);
-      return [t, share(v.odds), money(v.implied), `${verdictChip(g.verdict)} ${signed(g.perHour)}/h`];
+      return [t, share(v.launchOdds), money(v.implied), `${verdictChip(g.verdict)} ${signed(g.perHour)}/h`];
     });
     const tks = [...new Set([...md.tickets, p.ticket])].sort((a, c) => a - c);
     const grid = md.shares.map((s) => [`${s * 100}%`, ...tks.map((t) => { const g = M.farmPlan(r, vOf(r), t, s); return `<span class="${g.verdict.toLowerCase()}">${signed(g.net)}</span>`; })]);
@@ -209,7 +209,7 @@
           <ol class="plan">${p.steps.map((s) => `<li><b class="tag">${s.tag}</b><div><p>${esc(s.do)}</p><span><b>Cost</b> ${esc(s.cost)}</span><span><b>Time</b> ${esc(s.time)}</span></div></li>`).join('')}</ol></section>
       </div><div>
         <section class="card"><h2>Farm verdict ${verdictChip(p.verdict)} <span class="${trend(p.net)}">${signed(p.net)}</span><small>${p.reason}; pays from ${p.breakEven ? money(p.breakEven) : 'no ticket to $100K'}</small></h2>
-          <dl class="tiles"><div><dt>Ticket</dt><dd>${money(p.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
+          <dl class="tiles"><div><dt>Ticket</dt><dd>${money(p.ticket)}</dd></div><div><dt>Modelled drop</dt><dd>${signed(p.drop)}</dd></div><div><dt>Gas + fees</dt><dd>${money(p.gas)}</dd></div><div><dt>T-bill forgone</dt><dd>${money(p.opp)}</dd></div><div><dt>Hands-on</dt><dd>${p.hours.toFixed(1)} h</dd></div><div><dt>Net / hour</dt><dd class="${trend(p.perHour)}">${signed(p.perHour)}</dd></div></dl>
           <h3>Net by drop share × ticket</h3>${table('mini', ['Share', ...tks.map(money)], grid)}
           <h3>What moves it: TVL, 7-day growth, time with no token ${fn('priceOf')}</h3>${table('mini', TH.what, what)}
           ${cn('drop', { hour: money(md.farm_per_hour), tbill: md.tbill * 100 })}</section>
@@ -243,7 +243,7 @@
       ${[5, 6, 7, 8, 9].filter((v) => v > y0 && v < y1).map((v) => `<text x="4" y="${py(v)}" class="l">${tick(v)}</text>`).join('')}
       ${R.comps.map((c, i) => `<circle cx="${px(xs[i])}" cy="${py(ys[i])}" r="3.5"><title>${esc(c.p.name)}: ${money(c.p.tvl_usd)} TVL, ${money(c.p.mcap_usd)} cap</title></circle>`).join('')}
       <path d="M${px(x0 + 0.1)} ${py(line(x0 + 0.1))} L${px(x1 - 0.1)} ${py(line(x1 - 0.1))}"/>
-      ${me ? ((X, Y) => `<circle class="me" cx="${X}" cy="${Y}" r="7"/><text class="me" x="${X > 330 ? X - 12 : X + 12}" y="${Y - 10}" style="text-anchor:${X > 330 ? 'end' : 'start'}">${esc(me.name)}: ${money(me.value_if_launch_usd)} if it launches</text>`)(+px(Math.log10(me.tvl_usd)), +py(Math.log10(me.value_if_launch_usd))) : ''}</svg>`;
+      ${me ? ((X, Y) => `<circle class="me" cx="${X}" cy="${Y}" r="7"/><text class="me" x="${X > 200 ? X - 12 : X + 12}" y="${Y - 10}" style="text-anchor:${X > 200 ? 'end' : 'start'}">${esc(me.name)}: ${money(me.value_if_launch_usd)} if it launches</text>`)(+px(Math.log10(me.tvl_usd)), +py(Math.log10(me.value_if_launch_usd))) : ''}</svg>`;
   }
   function method() {
     tabs('method');
@@ -254,7 +254,7 @@
         <section class="card"><h2>Value if it launches ${fn('selectValueModel', 'bestSubset')}</h2>
           ${cn('value', { comps: L.comps, clamp: md.ratio_clamp.join('–') })}
           ${table('mini', [`${TH.tk} ${times(val.held.looMiss)} · ${times(val.held.wfMiss)}`, ...TH.vt], val.tests.map((t) => [t.term === 'flat' ? 'flat cap ÷ TVL multiple' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, times(t.loo), times(t.wf), t.term === 'flat' ? 'baseline' : kc(t)]))}
-          <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${tn(c)} ${w[1 + val.fit.cols.indexOf(c)].toFixed(2)} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${tn(c)} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. ${copy('ranges', { c50: share(val.cover50), c80: share(val.cover80), wd: val.width })}</p>
+          <p class="note">Kept fit: cap ∝ TVL<sup>${slope.toFixed(2)}</sup>${val.fit.cols.filter((c) => c !== 'size').map((c) => `, ${tn(c)} ${f2(w[1 + val.fit.cols.indexOf(c)])} per log unit`).join('')}; bootstrap s.e. over ${md.boot} refits: ${val.fit.cols.map((c, i) => `${tn(c)} ±${val.sd[i + 1].toFixed(2)}`).join(', ')}. ${copy('ranges', { c50: share(val.cover50), c80: share(val.cover80), wd: val.width })}</p>
           ${scatter()}</section>
         <section class="card"><h2>Farm economics</h2>
           ${table('mini', [`Verdicts at a ${md.share * 100}% share`, 'FARM', 'MARGINAL', 'SKIP'], ['pool', ...md.tickets].map((t) => { const c = { FARM: 0, MARGINAL: 0, SKIP: 0 }; for (const r of rows) c[M.farmPlan(r, vOf(r), t, md.share).verdict]++; return [tl(t), c.FARM, c.MARGINAL, c.SKIP]; }))}
@@ -262,7 +262,7 @@
         <section class="card"><h2>Launch odds ${fn('oddsModel', 'bestSubset')}</h2>
           ${cn('odds', { n: odd.n, floor: share(md.odds_floor), cap: share(md.odds_cap) })}
           ${table('mini', [`${TH.tk} ${odd.brier.toFixed(4)} · ${odd.time.toFixed(4)}`, ...TH.ot], [['base rate', odd.baseBrier.toFixed(4), odd.baseTime.toFixed(4), 'baseline'], ...odd.tests.map((t) => [t.term === 'age' ? 'years listed alone' : `${t.kept ? '−' : '+'} ${tn(t.term)}`, t.brier.toFixed(4), t.time.toFixed(4), kc(t)])])}
-          ${cn('oddsw', { boot: md.boot, w: ['age', ...odd.cols].map((t, i) => `${tn(t)} ${odd.w[i + 1].toFixed(2)} ±${odd.sd[i + 1].toFixed(2)}`).join(', ') })}
+          ${cn('oddsw', { boot: md.boot, w: ['age', ...odd.cols].map((t, i) => `${tn(t)} ${f2(odd.w[i + 1])} ±${odd.sd[i + 1].toFixed(2)}`).join(', ') })}
           ${table('mini', TH.calib, odd.calib.map((c, i) => [`${i + 1} (${c.n} protocols)`, share(c.said), share(c.saw)]))}
           ${table('mini', TH.proof, [['Value', tj(val.blind), `${times(val.nested)} vs ${times(val.flat.wf)} flat`], ['Launch odds', tj(['age', ...odd.blind]), `${odd.nested.toFixed(3)} vs ${odd.tests[0].time.toFixed(3)} years listed alone`], ['Kept, not picked blind', `${tj(val.fit.cols.filter((c) => !val.blind.includes(c))) || 'none'} (value) · ${tj(odd.cols.filter((c) => !odd.blind.includes(c))) || 'none'} (odds)`, 'unconfirmed']])}</section>
       </div>`;
@@ -277,6 +277,7 @@
     else if (parts[0] === 'aside' || R.set_aside.some((s) => s.slug === slug)) aside();
     else if (parts[0] === 'method') method();
     else board(new URLSearchParams(query || ''));
+    for (const e of main.querySelectorAll('.card,.wrap')) if (e.scrollWidth > e.clientWidth) e.tabIndex = 0;
   }
   window.addEventListener('hashchange', route);
   route();

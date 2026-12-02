@@ -58,14 +58,14 @@ fieldset{border:0;padding:0;margin:0;display:flex}
 .count{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.3rem 1rem;margin:0 0 .45rem;color:var(--i2);font-size:.9rem}
 .count b{color:var(--in);font-size:1.05rem}
 .best{margin:-.2rem 0 .5rem;font-size:.88rem;color:var(--i2)}
-.best a{text-decoration:underline}
+.best a,.count a{text-decoration:underline}
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
-.board th{text-align:left;font-size:.76rem;color:var(--mu);font-weight:650;padding:.5rem .44rem;background:var(--sk);border-bottom:1px solid var(--l2);white-space:nowrap}
+.board th{text-align:left;font-size:.76rem;color:var(--mu);font-weight:650;padding:.5rem .4rem;background:var(--sk);border-bottom:1px solid var(--l2);white-space:nowrap}
 .board th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .board th i{font-style:normal;opacity:.5;margin-left:.25rem}
 .board th[aria-sort]{color:var(--in)}
-.board td{padding:.5rem .44rem;border-bottom:1px solid var(--ln)}
+.board td{padding:.5rem .4rem;border-bottom:1px solid var(--ln)}
 .board tbody tr:hover td{background:var(--sk)}
 .board tr.f td:first-child{box-shadow:inset 3px 0 var(--up)}
 .board tr[data-slug]{cursor:pointer}
@@ -127,7 +127,7 @@ td small em{color:var(--ro);font-style:normal}
 .scatter circle{fill:var(--bl);fill-opacity:.55}
 .scatter path{stroke:var(--ac);stroke-width:2.5;fill:none}
 .scatter circle.me{fill:var(--am);fill-opacity:1;stroke:var(--bg);stroke-width:2}
-.scatter text.me{fill:var(--am);font-size:12px;font-weight:700}
+.scatter text.me{fill:var(--am);font-size:12px;font-weight:700;stroke:var(--sk);stroke-width:4px;paint-order:stroke}
 .foot{color:var(--mu);font-size:.8rem;padding-top:0}
 @media (max-width:900px){
 .top,main,.foot{padding-left:1rem;padding-right:1rem}

@@ -247,7 +247,7 @@
   }
   const usd = (x) => `$${Math.round(x).toLocaleString('en-US')}`;
   const short = (x) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : `$${(x / 1e6).toFixed(1)}M`);
-  const cents = (x) => (x < 10 ? `$${x.toFixed(2)}` : usd(x));
+  const cents = (x) => (x < 100 ? `$${x.toFixed(2)}` : usd(x));
   const own = (n) => (/s$/i.test(n) ? `${n}'` : `${n}'s`);
 
   // Plan wording comes from the playbook; every number from here.
@@ -291,10 +291,10 @@
     if (second) steps.push({ tag: 'Spread', do: fill(S.spread, { own: own(n), second: nm(second), k: p.chains.length }), cost: `${cents(coreTx * gasPerTx(second))} gas`, time: '15 min' });
     steps.push(
       { tag: 'Cadence', do: `${words(play.weekly)} Mondays from ${v.start} to ${end} (${weeks} weeks, ${v.window.toLowerCase()} window).`, cost: weekTx ? `${cents(weekTx * g)} a week, ${cents(weeks * weekTx * g)} in all` : 'no gas', time: `10 min a week for ${weeks} weeks` },
-      { tag: 'Watch', do: fill(S.watch, { n, floor: short(p.tvl_usd * (1 + v.stop)), pct: (v.stop * 100).toFixed(1), tvl: short(p.tvl_usd) }), cost: '$0', time: '5 min a week' },
+      { tag: 'Watch', do: fill(S.watch, { n, floor: short(p.tvl_usd * (1 + v.stop)), pct: `−${(-v.stop * 100).toFixed(1)}`, tvl: short(p.tvl_usd) }), cost: '$0', time: '5 min a week' },
       { tag: 'Exit', do: fill(S.exit, { own: own(n), end }), cost: `${cents(3 * g)} gas`, time: '25 min' },
       { tag: 'Record', do: words(S.record), cost: '$0', time: '15 min in all' },
-      { tag: 'Budget', do: fill(S.budget, { D, weeks, drop: cents(drop), pct: (share * 100).toFixed(1), gas: cents(gas), idle: earns ? S.earns : fill(S.forgo, { rate: MODEL.tbill * 100, opp: cents(opp) }), net: (net < 0 ? '-' : '') + cents(Math.abs(net)), hours: hours.toFixed(1), verdict, reason, pays: breakEven ? fill(S.pays, { t: usd(breakEven) }) : S.nopay }), cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
+      { tag: 'Budget', do: fill(S.budget, { D, weeks, drop: cents(drop), pct: (share * 100).toFixed(1), gas: cents(gas), idle: earns ? S.earns : fill(S.forgo, { rate: MODEL.tbill * 100, opp: cents(opp) }), net: (net < 0 ? '−' : '') + cents(Math.abs(net)), hours: hours.toFixed(1), verdict, reason, pays: breakEven ? fill(S.pays, { t: usd(breakEven) }) : S.nopay }), cost: `${cents(gas + opp)} in all`, time: `${hours.toFixed(1)} h over ${weeks} weeks` },
     );
     return { kind, chain: nm(c), second, ticket, share, weeks, drop, gas, opp, net, hours, perHour, verdict, reason, breakEven, end, steps };
   }
@@ -339,14 +339,14 @@
       else candidates.push(p);
     }
     const firsts = [];
+    // One price path, rounded once, for board and what-if rows.
+    const price = (p) => {
+      const f = features(p, ctx), logMult = value.fit.price(f, p.category), ifLaunch = Math.round(p.tvl_usd * Math.exp(logMult)), launchOdds = r4(odds.odds(f, p.category));
+      return { f, logMult, ifLaunch, launchOdds, implied: Math.max(1, Math.round(ifLaunch * launchOdds)) };
+    };
     const scored = candidates.map((p) => {
-      const f = features(p, ctx), age = ageDays(asOf, p.listed_at);
-      const logMult = value.fit.price(f, p.category);
-      const ifLaunch = Math.round(p.tvl_usd * Math.exp(logMult));
-      const sib = sibling(p), family = sib ? { name: sib.name, symbol: sib.symbol ?? sib.gecko_id } : null;
-      const launchOdds = r4(odds.odds(f, p.category));
-      const implied = Math.max(1, Math.round(ifLaunch * launchOdds));
-      return { p, f, age, logMult, ifLaunch, family, parent: parent(p), launchOdds, implied, window: launchWindow(age), module: p.category === 'Chain' ? null : p.chains.find((c) => brandOf(c).length > 3 && brandOf(c) === brandOf(p.name)) ?? null };
+      const age = ageDays(asOf, p.listed_at), sib = sibling(p), family = sib ? { name: sib.name, symbol: sib.symbol ?? sib.gecko_id } : null;
+      return { p, ...price(p), age, family, parent: parent(p), window: launchWindow(age), module: p.category === 'Chain' ? null : p.chains.find((c) => brandOf(c).length > 3 && brandOf(c) === brandOf(p.name)) ?? null };
     }).sort((a, b) => b.implied - a.implied || bySlug(a.p, b.p)).filter((v) => {
       // One launch per team: a brand's later listing on a shared chain is set aside.
       const l = firsts.find((x) => brandOf(x.p.name).length > 2 && brandOf(x.p.name) === brandOf(v.p.name) && x.p.chains.some((c) => v.p.chains.includes(c)));
@@ -382,8 +382,7 @@
     const trading = all.filter(recordsToken).map((p) => ({ slug: p.slug, name: p.name, symbol: p.symbol, category: p.category, tvl_usd: p.tvl_usd, mcap_usd: p.mcap_usd, comp: compSet.has(p.slug) }));
     return {
       as_of: asOf, source: snapshot.source, floor_usd: snapshot.floor_usd, model: MODEL, stop, start,
-      // Reprice an edited record (what-if rows): same fit, no refit.
-      priceOf: (p) => { const f = features(p, ctx), ifLaunch = p.tvl_usd * Math.exp(value.fit.price(f, p.category)), o = odds.odds(f, p.category); return { odds: o, implied: ifLaunch * o }; },
+      priceOf: price,
       value, odds, comps, rows, trading, set_aside: setAside.sort((a, b) => b.tvl_usd - a.tvl_usd || bySlug(a, b)),
       ledger: { protocols: all.length, board: rows.length, comps: comps.length, priced_other: priced - comps.length, token_no_cap: all.filter(recordsToken).length - priced, set_aside: setAside.length },
     };
